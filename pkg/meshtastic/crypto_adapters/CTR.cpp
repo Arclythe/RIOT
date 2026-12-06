@@ -21,6 +21,7 @@
  */
 
 #include <string.h>
+#include <cassert>
 
 #include "CTR.h"
 #include "Crypto.h"
@@ -137,10 +138,7 @@ void CTRCommon::encrypt(uint8_t *output, const uint8_t *input, size_t len)
 {
     uint8_t encoded_data[len] = {0}; // output buffer for encrypted data
     int n = cipher_encrypt_ctr(&_cipher, counter, sizeof(counter), input, len, encoded_data);
-    if (n < 0) { /* handle error */
-        printf("Encryption failed\n");
-        return;
-    }
+    assert(n >= 0); // Ensure encryption was successful
     memcpy(output, encoded_data, len); // copy the encrypted data to output
 }
 
@@ -148,10 +146,7 @@ void CTRCommon::decrypt(uint8_t *output, const uint8_t *input, size_t len)
 {
     uint8_t decoded_data[len] = {0}; // output buffer for decrypted data
     int n = cipher_decrypt_ctr(&_cipher, counter, sizeof(counter),input, len, output);
-    if (n < 0) { /* handle error */
-        printf("Decryption failed\n");
-        return;
-    }
+    assert(n >= 0); // Ensure encryption was successful
     memcpy(output, decoded_data, len); // copy the decrypted data to output
 }
 
