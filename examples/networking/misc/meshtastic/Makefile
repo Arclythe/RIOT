@@ -27,8 +27,8 @@ USEMODULE += ztimer_sec
 
 
 # The shell commands use the cryptography of meshtastic
-CFLAGS += -DTHREAD_STACKSIZE_DEFAULT=4096
-# CFLAGS += -DTHREAD_STACKSIZE_MAIN=\(4*THREAD_STACKSIZE_DEFAULT\)
+# CFLAGS += -DTHREAD_STACKSIZE_DEFAULT=4096
+CFLAGS += -DTHREAD_STACKSIZE_MAIN=\(4*THREAD_STACKSIZE_DEFAULT\)
 
 # Comment this out to disable code in RIOT that does safety checking
 # which is not needed in a production environment but helps in the
