@@ -14,6 +14,7 @@ USEMODULE += cipher_modes crypto crypto_aes_128 crypto_aes_256
 USEMODULE += hashes
 USEPKG += monocypher
 USEPKG += nanopb
+USEPKG += radiolib
 USEMODULE += monocypher_optional
 
 FEATURES_OPTIONAL += periph_hwrng

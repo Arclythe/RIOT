@@ -13,9 +13,6 @@ FEATURES_REQUIRED += cpp # basic C++ support
 FEATURES_REQUIRED += libstdcpp # libstdc++ support (for #include <cstdio>)
 USEMODULE += cpp_new_delete
 
-# RadioLib
-USEPKG += radiolib
-
 # include radio auto-init if the BOARD is not native (for testing purposes)
 ifneq ($(BOARD),native)
   USEMODULE += auto_init_radiolib
