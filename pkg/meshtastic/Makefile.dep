@@ -10,7 +10,7 @@ USEMODULE += crypto_adapters
 USEMODULE += cpp_new_delete
 
 # Cryptography
-USEMODULE += crypto_aes_128 crypto_aes_256
+USEMODULE += cipher_modes crypto crypto_aes_128 crypto_aes_256
 USEMODULE += hashes
 USEPKG += monocypher
 USEPKG += nanopb
