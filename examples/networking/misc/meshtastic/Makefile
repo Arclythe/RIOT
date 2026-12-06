@@ -15,7 +15,12 @@ USEMODULE += cpp_new_delete
 
 # RadioLib
 USEPKG += radiolib
-USEMODULE += auto_init_radiolib
+
+# include radio auto-init if the BOARD is not native (for testing purposes)
+ifneq ($(BOARD),native)
+  USEMODULE += auto_init_radiolib
+endif
+
 
 USEMODULE += shell
 USEMODULE += shell_cmds_default
