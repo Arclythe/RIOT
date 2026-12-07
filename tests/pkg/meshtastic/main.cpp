@@ -265,12 +265,12 @@ int main(void) {
 
 	memset(data_encryption_128, 0, sizeof(data_encryption_128));
 
-	libmeshtastic_leaf::MeshCrypto crypto128;
-	crypto128.setKey(key_128);
+	libmeshtastic_leaf::MeshCrypto crypto128_alice;
+	crypto128_alice.setKey(key_128);
 	memcpy(data_encryption_128, secret_message, sizeof(secret_message));
 	printf("Data before 128-bit encryption: >%s<\n", data_encryption_128);
 
-	crypto128.encrypt(1234, 42, (uint8_t*)data_encryption_128, sizeof(data_encryption_128));
+	crypto128_alice.encrypt(1234, 42, (uint8_t*)data_encryption_128, sizeof(data_encryption_128));
 	printf("test: data should not equal to the original data\n");
 	printf("expected: not equal\n");
 	printf("result:   ");
@@ -282,8 +282,10 @@ int main(void) {
 	}
 	printf("\n");
 
+    libmeshtastic_leaf::MeshCrypto crypto128_bob;
+    crypto128_bob.setKey(key_128);
 	printf("test: data should equal to the original data after decryption\n");
-	crypto128.decrypt(1234, 42, (uint8_t*)data_encryption_128, sizeof(data_encryption_128));
+	crypto128_bob.decrypt(1234, 42, (uint8_t*)data_encryption_128, sizeof(data_encryption_128));
 	printf("Data after decryption: >%s<\n", data_encryption_128);
 	printf("expected: equal\n");
 	printf("result:   ");
@@ -338,12 +340,12 @@ int main(void) {
 
 	printf("===================== BEGIN ENCRYPTION (MeshCrypto - AES256) =====================\n\n");
 	memset(data_encryption_256, 0, sizeof(data_encryption_256));
-	libmeshtastic_leaf::MeshCrypto crypto256;
-	crypto256.setKey(key_256);
+	libmeshtastic_leaf::MeshCrypto crypto256_alice;
+	crypto256_alice.setKey(key_256);
 	memcpy(data_encryption_256, secret_message, sizeof(secret_message));
 	printf("Data before 256-bit encryption: >%s<\n", data_encryption_256);
 
-	crypto256.encrypt(1234, 42, (uint8_t*)data_encryption_256, sizeof(data_encryption_256));
+	crypto256_alice.encrypt(1234, 42, (uint8_t*)data_encryption_256, sizeof(data_encryption_256));
 	printf("test: data should not equal to the original data\n");
 	printf("expected: not equal\n");
 	printf("result:   ");
@@ -356,7 +358,9 @@ int main(void) {
 	printf("\n");
 
 	printf("test: data should equal to the original data after decryption\n");
-	crypto256.decrypt(1234, 42, (uint8_t*)data_encryption_256, sizeof(data_encryption_256));
+    libmeshtastic_leaf::MeshCrypto crypto256_bob;
+    crypto256_bob.setKey(key_256);
+	crypto256_bob.decrypt(1234, 42, (uint8_t*)data_encryption_256, sizeof(data_encryption_256));
 	printf("Data after decryption: >%s<\n", data_encryption_256);
 	printf("expected: equal\n");
 	printf("result:   ");
