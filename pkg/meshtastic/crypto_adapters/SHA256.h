@@ -16,19 +16,11 @@
  * @author      Alexandre Abadie <alexandre.abadie@inria.fr>
  */
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-#include <stddef.h>
-#include <stdint.h>
-#include <string.h>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 
 #include "hashes/sha256.h"
-
-#ifdef __cplusplus
-}
-#endif
 
 /**
  * @brief   SHA-256 hash, or HMAC-SHA-256 after resetHMAC()

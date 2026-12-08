@@ -1,12 +1,12 @@
 #include "Arduino.h"
 #include "ztimer.h"
 
-unsigned long millis(void){
+unsigned long millis(void)
+{
     return ztimer_now(ZTIMER_MSEC);
 }
 
-unsigned long micros(void){
+unsigned long micros(void)
+{
     return ztimer_now(ZTIMER_USEC);
 }
-
-

@@ -1,9 +1,8 @@
 #include "kernel_defines.h"
 #include "random.h"
 
-
 #if IS_USED(MODULE_PERIPH_HWRNG)
-#include "periph/hwrng.h"
+#  include "periph/hwrng.h"
 #endif
 
 #include "RNG.h"

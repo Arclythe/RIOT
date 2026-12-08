@@ -1,6 +1,5 @@
 
 #include "XEdDSA.h"
-
 #include "monocypher-ed25519.h"
 #include "monocypher.h"
 

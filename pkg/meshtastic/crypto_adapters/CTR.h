@@ -1,12 +1,10 @@
 #pragma once
 
-#include "Cipher.h"
 #include "BlockCipher.h"
+#include "Cipher.h"
 #include "crypto/ciphers.h"
 
-
-class CTRCommon : public Cipher
-{
+class CTRCommon : public Cipher {
 public:
     virtual ~CTRCommon();
 
@@ -25,7 +23,10 @@ public:
 
 protected:
     CTRCommon();
-    void setBlockCipher(BlockCipher *cipher) { blockCipher = cipher; }
+    void setBlockCipher(BlockCipher *cipher)
+    {
+        blockCipher = cipher;
+    }
 
 private:
     BlockCipher *blockCipher;
@@ -37,11 +38,12 @@ private:
     bool _initialized = false;
 };
 
-template <typename T>
-class CTR : public CTRCommon
-{
+template <typename T> class CTR : public CTRCommon {
 public:
-    CTR() { setBlockCipher(&cipher); }
+    CTR()
+    {
+        setBlockCipher(&cipher);
+    }
 
 private:
     T cipher;

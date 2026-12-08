@@ -1,24 +1,13 @@
 #pragma once
 
-//C++ Libraries
+// C++ Libraries
+#include <cstddef>
+#include <cstdint>
+
 #include "BlockCipher.h"
-
-// C Libraries
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-#include <stddef.h>
-#include <stdint.h>
-
 #include "crypto/ciphers.h"
 
-#ifdef __cplusplus
-}
-#endif
-
-class AESCommon : public BlockCipher
-{
+class AESCommon : public BlockCipher {
 public:
     virtual ~AESCommon();
 
@@ -37,8 +26,7 @@ protected:
     bool _initialized = false;
 };
 
-class AES128 : public AESCommon
-{
+class AES128 : public AESCommon {
 public:
     AES128();
     virtual ~AES128();
@@ -51,8 +39,7 @@ private:
     uint8_t sched[176];
 };
 
-class AES256 : public AESCommon
-{
+class AES256 : public AESCommon {
 public:
     AES256();
     virtual ~AES256();
@@ -65,15 +52,13 @@ private:
     uint8_t sched[240];
 };
 
-class AESTiny256 : public AES256
-{
+class AESTiny256 : public AES256 {
 public:
     AESTiny256();
     virtual ~AESTiny256();
 };
 
-class AESSmall256 : public AESTiny256
-{
+class AESSmall256 : public AESTiny256 {
 public:
     AESSmall256();
     virtual ~AESSmall256();

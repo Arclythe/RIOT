@@ -20,8 +20,8 @@
  * DEALINGS IN THE SOFTWARE.
  */
 
-#include <string.h>
 #include <cassert>
+#include <string.h>
 
 #include "CTR.h"
 #include "Crypto.h"
@@ -97,12 +97,10 @@ bool CTRCommon::setCounterSize(size_t size)
 
 bool CTRCommon::setKey(const uint8_t *key, size_t len)
 {
-    
     // Verify the cipher's block size, just in case.
     if (blockCipher->blockSize() != 16) {
-        
         return false;
-    }    
+    }
     bool block_cipher_set_key_result = blockCipher->setKey(key, len);
     _initialized = cipher_init(&_cipher, CIPHER_AES, key, len) == CIPHER_INIT_SUCCESS;
 
@@ -136,17 +134,17 @@ bool CTRCommon::setIV(const uint8_t *iv, size_t len)
 
 void CTRCommon::encrypt(uint8_t *output, const uint8_t *input, size_t len)
 {
-    uint8_t encoded_data[len] = {0}; // output buffer for encrypted data
+    uint8_t encoded_data[len] = { 0 }; // output buffer for encrypted data
     int n = cipher_encrypt_ctr(&_cipher, counter, sizeof(counter), input, len, encoded_data);
-    assert(n >= 0); // Ensure encryption was successful
+    assert(n >= 0);                    // Ensure encryption was successful
     memcpy(output, encoded_data, len); // copy the encrypted data to output
 }
 
 void CTRCommon::decrypt(uint8_t *output, const uint8_t *input, size_t len)
 {
-    uint8_t decoded_data[len] = {0}; // output buffer for decrypted data
-    int n = cipher_decrypt_ctr(&_cipher, counter, sizeof(counter),input, len, output);
-    assert(n >= 0); // Ensure encryption was successful
+    uint8_t decoded_data[len] = { 0 }; // output buffer for decrypted data
+    int n = cipher_decrypt_ctr(&_cipher, counter, sizeof(counter), input, len, output);
+    assert(n >= 0);                    // Ensure encryption was successful
     memcpy(output, decoded_data, len); // copy the decrypted data to output
 }
 
