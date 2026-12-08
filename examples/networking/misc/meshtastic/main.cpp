@@ -29,51 +29,11 @@ int main(void)
     */
     puts("Starting meshtastic leaf on RIOT-OS");
     printf("You are running RIOT on a(n) %s board. CPU is %s.\n", RIOT_BOARD, RIOT_CPU);
-    // or initialize HAL using RIOT's HAL
-    // spi_t some_spi = SX127X_PARAM_SPI; // Resolve to SPI_DEV(?). For default use
-    // CONFIG_RADIOLIB_SPI spi_clk_t spi_clock = CONFIG_RADIOLIB_SPI_CLK; // Resolve to
-    // SPI_CLK_1MHZ. For default use
-    //                                                // CONFIG_RADIOLIB_SPI_CLK
-    // RiotHal hal(some_spi, spi_clock);
-    // printf("RadioLib HAL initialized.\n");
 
-    // uint32_t cs = CONFIG_RADIOLIB_SPI_NSS;
-    // uint32_t irq = CONFIG_RADIOLIB_IRQ;
-    // uint32_t rst = CONFIG_RADIOLIB_RESET;
-    // uint32_t gpio = CONFIG_RADIOLIB_GPIO;
-    // Module module(&hal, cs, irq, rst, gpio);
-    // printf("Radio Module initialized.\n");
-    // SX1276 radio(&module);
-
-    // radio band: is application specific
-    // spread factor: higher -> range but higher time on air. More infos in loratools.nl
-    //  patch can be an idea if the version of radio changes
-
-    // int st = radio.begin();
-    // if (st != RADIOLIB_ERR_NONE) {
-    //     printf("Radio initialization failed, code %d\n", st);
-    //     return 1;
-    // }
-    // printf("SX1276 Radio initialized.\n");
-    // radio.setCRC(2);
-    // radio.setCurrentLimit(100.0F); // TODO: look the radio datasheet
-    // printf("Radio settings applied.\n");
-
-    radioConfig.region = libmeshtastic_leaf::RegionCode::REGION_EU_433; // config.hopLimit = 3;
+    radioConfig.region = libmeshtastic_leaf::RegionCode::REGION_EU_868;
+    radioConfig.preset = libmeshtastic_leaf::PRESET_LONG_FAST;
     config.radio = radioConfig;
     printf("Meshtastic config is set.\n");
-
-    // setup keys
-    uint8_t publicKey[32], privateKey[32];
-    if (!libmeshtastic_leaf::libmeshtastic_leaf::generateKeyPair(publicKey, privateKey)) {
-        printf("Meshtastic key generation failed.\n");
-        return 1;
-    }
-    printf("Meshtastic keys generated.\n");
-
-    mesh.setMyPublicKey(publicKey);
-    mesh.setMyPrivateKey(privateKey);
-    printf("Meshtastic keys set.\n");
 
     mesh.setOwner("RIOT-OS", "RIOT");
 
@@ -85,15 +45,28 @@ int main(void)
     mesh.setDefaultChannel();
     printf("Meshtastic initialized.\n");
     printf("Meshtastic node number: %lx\n", (long)mesh.getNodeNum());
+    // setup keys
+    uint8_t publicKey[32], privateKey[32];
+    if (!libmeshtastic_leaf::libmeshtastic_leaf::generateKeyPair(publicKey, privateKey)) {
+        printf("Meshtastic key generation failed.\n");
+        return 1;
+    }
+    printf("Meshtastic keys generated.\n");
+
+    mesh.setMyPublicKey(publicKey);
+    mesh.setMyPrivateKey(privateKey);
+    memset(privateKey, 0, sizeof(privateKey)); // Clear private key from memory after use
+    printf("Meshtastic keys set.\n");
+
     LED1_TOGGLE;
     printf("Waiting for next packets...\n");
     // mesh.setNodeInfoInterval(2);
     while (1) {
         mesh.update();
         if (mesh.available()) {
-            printf("mesh is available!\n");
             libmeshtastic_leaf::MeshPacket packet;
             libmeshtastic_leaf::ReceiveResult result = mesh.receive(packet);
+            LED1_TOGGLE;
             switch (result) {
             case libmeshtastic_leaf::ReceiveResult::OK: {
                 printf("--- Received Packet ---\n");
@@ -104,15 +77,41 @@ int main(void)
                 printf("SNR: %.2f dB\n", packet.rxSnr);
                 printf("Payload: ");
                 for (int i = 0; i < packet.payloadLen; i++) {
-                    printf("%x", packet.payload[i]);
+                    printf("%02X ", packet.payload[i]);
                 }
                 printf("\n");
+                printf("%s\n", (char *)packet.payload);
+
                 break;
             }
+            case libmeshtastic_leaf::ReceiveResult::NO_PACKET:
+                printf("No packet available.\n");
+                break;
+            case libmeshtastic_leaf::ReceiveResult::CRC_ERROR:
+                printf("Received packet has CRC error.\n");
+                break;
+            case libmeshtastic_leaf::ReceiveResult::DECRYPT_FAILED:
+                printf("Decryption of received packet failed.\n");
+                break;
+            case libmeshtastic_leaf::ReceiveResult::PKI_KEY_UNKNOWN:
+                printf(
+                    "Received packet is PKI encrypted, but the sender's public key is unknown.\n");
+                break;
+            case libmeshtastic_leaf::ReceiveResult::INVALID_HEADER:
+                printf("Received packet has an invalid header.\n");
+                break;
+            case libmeshtastic_leaf::ReceiveResult::TOO_SHORT:
+                printf("Received packet is too short.\n");
+                break;
+            case libmeshtastic_leaf::ReceiveResult::TOO_LONG:
+                printf("Received packet is too long.\n");
+                break;
             default:
                 printf("Receive failed with code %d\n", (int)result);
                 break;
             }
+            ztimer_sleep(ZTIMER_SEC, 1);
+            LED1_TOGGLE;
             printf("Waiting for next packets...\n");
         }
     }
