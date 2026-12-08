@@ -3,6 +3,7 @@ APPLICATION = meshtastic
 
 # Use the ST B-L072Z-LRWAN1 board by default:
 BOARD ?= b-l072z-lrwan1
+#BOARD ?= adafruit-feather-nrf52840-sense
 
 # This has to be the absolute path to the RIOT base directory:
 RIOTBASE ?= $(CURDIR)/../../../..
@@ -18,9 +19,9 @@ ifneq ($(BOARD),native)
   USEMODULE += auto_init_radiolib
 endif
 
-
 USEMODULE += shell
 USEMODULE += shell_cmds_default
+USEMODULE += printf_float
 USEMODULE += radiolib_sx127x
 USEMODULE += ztimer_msec
 USEMODULE += ztimer_sec
