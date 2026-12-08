@@ -15,4 +15,4 @@ services:
       BUILD_IN_DOCKER: "0"
       BOARD: "native"
       #TOOLCHAIN: "llvm"
-    command: ["sh", "-c", "make clean && make -j && make term"]
+    command: ["sh", "-c", "make -j && make term"]
