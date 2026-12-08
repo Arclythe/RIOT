@@ -1,5 +1,6 @@
 // Standard Libraries
 #include <MeshTypes.h>
+#include <protocols/PhysicalLayer/PhysicalLayer.h>
 #include <stdio.h>
 #include <string>
 
@@ -8,6 +9,8 @@
 #include "radiolib_riotos.h"
 #include "radiolib_riotos_params.h"
 #include "ztimer.h"
+#define ENABLE_DEBUG 0
+#include "debug.h"
 
 // Offered by RadioLib
 #include <RadioLib.h>
@@ -15,30 +18,54 @@
 // Offered by Libmeshtasticleaf
 #include "libmeshtastic_leaf.h"
 
-libmeshtastic_leaf::libmeshtastic_leaf mesh;
-libmeshtastic_leaf::RadioConfig radioConfig;
-libmeshtastic_leaf::MeshConfig config;
+static libmeshtastic_leaf::libmeshtastic_leaf mesh;
+static libmeshtastic_leaf::RadioConfig radio_config;
+static libmeshtastic_leaf::MeshConfig mesh_config;
+
+static RiotHal _hal(CONFIG_RADIOLIB_SPI, CONFIG_RADIOLIB_SPI_CLK);
+static Module _mod(&_hal, CONFIG_RADIOLIB_SPI_NSS, CONFIG_RADIOLIB_IRQ, CONFIG_RADIOLIB_RESET,
+                   CONFIG_RADIOLIB_GPIO);
+static SX1276 _radio = &_mod;
+PhysicalLayer *riot_radio = &_radio;
+
+extern "C" void init_radiolib(void)
+{
+    int16_t state = _radio.begin();
+
+    if (state != RADIOLIB_ERR_NONE) {
+        DEBUG("[radiolib] begin failed: %d\n", state);
+        riot_radio = NULL;
+        return;
+    }
+
+    state = _radio.setFrequency(CONFIG_RADIOLIB_FREQ);
+    if (state != RADIOLIB_ERR_NONE) {
+        DEBUG("[radiolib] setFrequency failed: %d\n", state);
+        riot_radio = NULL;
+    }
+}
 
 int main(void)
 {
     /* Sleep so that we do not miss this message while connecting */
     ztimer_sleep(ZTIMER_SEC, 1);
-
-    /**
-    millis() can be defined as ztimer_now(ZTIMER_MSEC), be sure to include "ztimer.h"
-    */
     puts("Starting meshtastic leaf on RIOT-OS");
     printf("You are running RIOT on a(n) %s board. CPU is %s.\n", RIOT_BOARD, RIOT_CPU);
 
-    radioConfig.region = libmeshtastic_leaf::RegionCode::REGION_EU_868;
-    radioConfig.preset = libmeshtastic_leaf::PRESET_LONG_FAST;
-    config.radio = radioConfig;
+    init_radiolib();
+    _radio.setCRC(2);
+
+    radio_config.region = libmeshtastic_leaf::RegionCode::REGION_EU_868;
+    radio_config.preset = libmeshtastic_leaf::PRESET_LONG_FAST;
+    mesh_config.radio = radio_config;
+    mesh_config.hopLimit = 3;
     printf("Meshtastic config is set.\n");
 
     mesh.setOwner("RIOT-OS", "RIOT");
 
+    
     // start meshtastic
-    if (!mesh.begin(config, radiolib_radio)) {
+    if (!mesh.begin(mesh_config, riot_radio)) {
         printf("Meshtastic initialization failed.\n");
         return 1;
     }
@@ -60,7 +87,6 @@ int main(void)
 
     LED1_TOGGLE;
     printf("Waiting for next packets...\n");
-    // mesh.setNodeInfoInterval(2);
     while (1) {
         mesh.update();
         if (mesh.available()) {
