@@ -7,12 +7,12 @@
 #include "ztimer.h"
 #define ENABLE_DEBUG 0
 #include "debug.h"
+#include "shell.h"
 
 // offered by RIOT Packages
 #include "RadioLib.h"
 #include "radiolib_riotos.h"
 #include "radiolib_riotos_params.h"
-#include "shell.h"
 
 // Offered by Libmeshtasticleaf
 #include "MeshTypes.h"
@@ -21,20 +21,6 @@
 // Offered by glue codes
 #include "Arduino.h"
 #include "EepromHelper.h"
-
-void printHex(const uint8_t *data, size_t len)
-{
-    for (size_t i = 0; i < 8; i++) {
-        for (size_t j = 0; j < 8; j++) {
-            if (i * 8 + j >= len) {
-                printf("\n");
-                return;
-            }
-            printf("%02X ", data[i * 8 + j]);
-        }
-        printf("\n");
-    }
-}
 
 struct RemoteNode {
     uint32_t nodeNum;
@@ -48,6 +34,22 @@ RemoteNode knownNodes[] = { { 0x11223344,
                                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
                                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } } };
 const int numKnownNodes = sizeof(knownNodes) / sizeof(knownNodes[0]);
+
+static libmeshtastic_leaf::libmeshtastic_leaf mesh;
+static libmeshtastic_leaf::RadioConfig radio_config;
+static libmeshtastic_leaf::MeshConfig mesh_config;
+
+static RiotHal _hal(CONFIG_RADIOLIB_SPI, CONFIG_RADIOLIB_SPI_CLK);
+static Module _mod(&_hal, CONFIG_RADIOLIB_SPI_NSS, CONFIG_RADIOLIB_IRQ, CONFIG_RADIOLIB_RESET,
+                   CONFIG_RADIOLIB_GPIO);
+static SX1276 _radio = &_mod;
+static PhysicalLayer *riot_radio = &_radio;
+static unsigned long lastSendTime = 0;
+static meshtastic_creds_t creds;
+
+static char shell_stack[THREAD_STACKSIZE_MAIN];
+static char line_buf[SHELL_DEFAULT_BUFSIZE];
+
 
 // Supplies a sender's public key when decrypting. A node number is the CRC-32
 // of the key, so a table entry that disagrees is wrong and must not be used.
@@ -71,17 +73,41 @@ bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
     return false;
 }
 
-static libmeshtastic_leaf::libmeshtastic_leaf mesh;
-static libmeshtastic_leaf::RadioConfig radio_config;
-static libmeshtastic_leaf::MeshConfig mesh_config;
+void printHex(const uint8_t *data, size_t len)
+{
+    for (size_t i = 0; i < 8; i++) {
+        for (size_t j = 0; j < 8; j++) {
+            if (i * 8 + j >= len) {
+                printf("\n");
+                return;
+            }
+            printf("%02X ", data[i * 8 + j]);
+        }
+        printf("\n");
+    }
+}
 
-static RiotHal _hal(CONFIG_RADIOLIB_SPI, CONFIG_RADIOLIB_SPI_CLK);
-static Module _mod(&_hal, CONFIG_RADIOLIB_SPI_NSS, CONFIG_RADIOLIB_IRQ, CONFIG_RADIOLIB_RESET,
-                   CONFIG_RADIOLIB_GPIO);
-static SX1276 _radio = &_mod;
-PhysicalLayer *riot_radio = &_radio;
-unsigned long lastSendTime = 0;
-meshtastic_creds_t creds;
+static int cmd_mt(int argc, char **argv)
+{
+    if (argc != 2) {
+        printf("Commands:\n");
+        printf("  mt <message>         - Broadcast (channel encrypted)\n");
+        printf("  mt @NODEID <message> - Direct message (channel encrypted)\n");
+        printf("  mt #NODEID <message> - PKI encrypted message\n");
+        return 1;
+    }
+
+    return 0;
+}
+static const shell_command_t commands[] = { { "mt", "meshtastic shell", cmd_mt } };
+
+
+static void *shell_thread(void *arg)
+{
+    (void)arg;
+    shell_run(commands, line_buf, SHELL_DEFAULT_BUFSIZE);
+    return NULL;
+}
 
 int main(void)
 {
@@ -148,12 +174,17 @@ int main(void)
     mesh.setDefaultChannel();
     printf("Channel is Set.\n");
     printf("Meshtastic node number: 0x%lX\n", (long)mesh.getNodeNum());
-    LED1_TOGGLE;
+
     printf("Waiting for next packets...\n");
+    LED1_TOGGLE;
+
+    kernel_pid_t my_thread;
+    my_thread = thread_create(shell_stack, sizeof(shell_stack), THREAD_PRIORITY_MAIN - 1, 0,
+                              shell_thread, (void *)commands, "my_thread");
     while (1) {
         // receive packets
         mesh.update();
-        if (mesh.available()) {
+        while (mesh.available()) {
             libmeshtastic_leaf::MeshPacket packet;
             libmeshtastic_leaf::ReceiveResult result = mesh.receive(packet);
             LED1_TOGGLE;
@@ -200,23 +231,8 @@ int main(void)
                 printf("Receive failed with code %d\n", (int)result);
                 break;
             }
-            ztimer_sleep(ZTIMER_SEC, 1);
+            ztimer_sleep(ZTIMER_MSEC, 500);
             LED1_TOGGLE;
-            printf("Waiting for next packets...\n");
-        }
-
-        // broadcast packets every 10 seconds
-        if (millis() - lastSendTime > 30000) {
-            lastSendTime = millis();
-            printf("Sending broadcast message...\n");
-            uint32_t packetId = mesh.sendText("Hello from libmeshtastic_leaf!");
-            if (packetId != 0) {
-                printf("Sent! Packet ID: 0x");
-                printf("%02X\n", (unsigned int)packetId);
-            }
-            else {
-                printf("Failed to send!\n");
-            }
         }
     }
 }
