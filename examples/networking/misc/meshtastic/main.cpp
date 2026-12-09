@@ -20,65 +20,21 @@
 
 // Offered by glue codes
 #include "Arduino.h"
+#include "EepromHelper.h"
 
-static libmeshtastic_leaf::libmeshtastic_leaf mesh;
-static libmeshtastic_leaf::RadioConfig radio_config;
-static libmeshtastic_leaf::MeshConfig mesh_config;
-
-static RiotHal _hal(CONFIG_RADIOLIB_SPI, CONFIG_RADIOLIB_SPI_CLK);
-static Module _mod(&_hal, CONFIG_RADIOLIB_SPI_NSS, CONFIG_RADIOLIB_IRQ, CONFIG_RADIOLIB_RESET,
-                   CONFIG_RADIOLIB_GPIO);
-static SX1276 _radio = &_mod;
-PhysicalLayer *riot_radio = &_radio;
-
-unsigned long lastSendTime = 0;
-
-extern "C" void init_radiolib(void)
+void printHex(const uint8_t *data, size_t len)
 {
-    int16_t state = _radio.begin();
-
-    if (state != RADIOLIB_ERR_NONE) {
-        DEBUG("[radiolib] begin failed: %d\n", state);
-        riot_radio = NULL;
-        return;
-    }
-
-    state = _radio.setFrequency(CONFIG_RADIOLIB_FREQ);
-    if (state != RADIOLIB_ERR_NONE) {
-        DEBUG("[radiolib] setFrequency failed: %d\n", state);
-        riot_radio = NULL;
+    for (size_t i = 0; i < 8; i++) {
+        for (size_t j = 0; j < 8; j++) {
+            if (i * 8 + j >= len) {
+                printf("\n");
+                return;
+            }
+            printf("%02X ", data[i * 8 + j]);
+        }
+        printf("\n");
     }
 }
-
-int echo_command(int argc, char **argv)
-{
-    /* check that the command is called correctly */
-    if (argc != 2) {
-        puts("usage: echo <message>");
-        puts("Note: to echo multiple words wrap the message in \"\"");
-        return 1;
-    }
-
-    /* print the first argument */
-    puts(argv[1]);
-
-    return 0;
-}
-
-/* [TASK 2: register your new command here] */
-SHELL_COMMAND(echo, "Echo a message", echo_command);
-
-/**
- * @code
- * int main(void)
-{
-    char line_buf[SHELL_DEFAULT_BUFSIZE];
-    shell_run(NULL, line_buf, SHELL_DEFAULT_BUFSIZE);
-    return 0;
-}
-
- *
- */
 
 struct RemoteNode {
     uint32_t nodeNum;
@@ -111,9 +67,21 @@ bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
         return true;
     }
     printf("Unknown PKI sender: 0x");
-    printf("%02X\n", nodeNum);
+    printf("%02X\n", (unsigned int) nodeNum);
     return false;
 }
+
+static libmeshtastic_leaf::libmeshtastic_leaf mesh;
+static libmeshtastic_leaf::RadioConfig radio_config;
+static libmeshtastic_leaf::MeshConfig mesh_config;
+
+static RiotHal _hal(CONFIG_RADIOLIB_SPI, CONFIG_RADIOLIB_SPI_CLK);
+static Module _mod(&_hal, CONFIG_RADIOLIB_SPI_NSS, CONFIG_RADIOLIB_IRQ, CONFIG_RADIOLIB_RESET,
+                   CONFIG_RADIOLIB_GPIO);
+static SX1276 _radio = &_mod;
+PhysicalLayer *riot_radio = &_radio;
+unsigned long lastSendTime = 0;
+meshtastic_creds_t creds;
 
 int main(void)
 {
@@ -122,7 +90,19 @@ int main(void)
     puts("Starting meshtastic leaf on RIOT-OS");
     printf("You are running RIOT on a(n) %s board. CPU is %s.\n", RIOT_BOARD, RIOT_CPU);
 
-    init_radiolib();
+    int16_t state = _radio.begin();
+    if (state != RADIOLIB_ERR_NONE) {
+        DEBUG("[radiolib] begin failed: %d\n", state);
+        riot_radio = NULL;
+        return 1;
+    }
+
+    state = _radio.setFrequency(CONFIG_RADIOLIB_FREQ);
+    if (state != RADIOLIB_ERR_NONE) {
+        DEBUG("[radiolib] setFrequency failed: %d\n", state);
+        riot_radio = NULL;
+        return 1;
+    }
     _radio.setCRC(2);
 
     radio_config.region = libmeshtastic_leaf::RegionCode::REGION_EU_868;
@@ -131,23 +111,31 @@ int main(void)
     mesh_config.hopLimit = 3;
     printf("Meshtastic config is set.\n");
 
-    // setup keys
-    uint8_t publicKey[32], privateKey[32];
-    if (!libmeshtastic_leaf::libmeshtastic_leaf::generateKeyPair(publicKey, privateKey)) {
-        printf("Meshtastic key generation failed.\n");
-        return 1;
+    if (!EepromHelper::load_creds(&creds)) {
+        printf("Failed to load credentials from EEPROM.\n");
+        printf("Generating new credentials...\n");
+        memset(&creds, 0, sizeof(creds));
+        mesh.generateKeyPair(creds.pub_key, creds.priv_key);
+        EepromHelper::save_creds(creds);
+        printf("Saved new credentials to EEPROM:\n");
+        printf("Public key:\n");
+        printHex(creds.pub_key, sizeof(creds.pub_key));
+        printf("Private key: \n");
+        printHex(creds.priv_key, sizeof(creds.priv_key));
     }
-    printf("Meshtastic keys generated.\n");
-
-    mesh.setMyPublicKey(publicKey);
-    mesh.setMyPrivateKey(privateKey);
-    memset(privateKey, 0, sizeof(privateKey)); // Clear private key from memory after use
-    printf("Meshtastic keys set.\n");
-
-    mesh.setOwner("RIOT-OS", "RIOT");
+    else {
+        printf("Loaded credentials from EEPROM:\n");
+        printf("Public key:\n");
+        printHex(creds.pub_key, sizeof(creds.pub_key));
+        printf("Private key: \n");
+        printHex(creds.priv_key, sizeof(creds.priv_key));
+    }
+    mesh.setMyPublicKey(creds.pub_key);
+    mesh.setMyPrivateKey(creds.priv_key);
+    memset(&creds, 0, sizeof(creds)); // Clear private key from memory after use
     
+    mesh.setOwner("RIOT-OS", "RIOT");
     mesh.onReceivePKI(lookupPublicKey);
-
     // start meshtastic
     if (!mesh.begin(mesh_config, riot_radio)) {
         printf("Meshtastic initialization failed.\n");
