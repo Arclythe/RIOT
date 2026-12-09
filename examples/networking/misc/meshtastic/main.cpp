@@ -67,7 +67,7 @@ bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
         return true;
     }
     printf("Unknown PKI sender: 0x");
-    printf("%02X\n", (unsigned int) nodeNum);
+    printf("%02X\n", (unsigned int)nodeNum);
     return false;
 }
 
@@ -85,32 +85,34 @@ meshtastic_creds_t creds;
 
 int main(void)
 {
-    /* Sleep so that we do not miss this message while connecting */
+    // Sleep so that we do not miss this message while connecting
     ztimer_sleep(ZTIMER_SEC, 1);
     puts("Starting meshtastic leaf on RIOT-OS");
     printf("You are running RIOT on a(n) %s board. CPU is %s.\n", RIOT_BOARD, RIOT_CPU);
 
+    // initialize physical radio
     int16_t state = _radio.begin();
     if (state != RADIOLIB_ERR_NONE) {
         DEBUG("[radiolib] begin failed: %d\n", state);
         riot_radio = NULL;
         return 1;
     }
-
     state = _radio.setFrequency(CONFIG_RADIOLIB_FREQ);
     if (state != RADIOLIB_ERR_NONE) {
         DEBUG("[radiolib] setFrequency failed: %d\n", state);
         riot_radio = NULL;
         return 1;
     }
-    _radio.setCRC(2);
 
+    // configure radio and meshconfig
+    _radio.setCRC(2);
     radio_config.region = libmeshtastic_leaf::RegionCode::REGION_EU_868;
     radio_config.preset = libmeshtastic_leaf::PRESET_LONG_FAST;
     mesh_config.radio = radio_config;
     mesh_config.hopLimit = 3;
     printf("Meshtastic config is set.\n");
 
+    // setup credentials
     if (!EepromHelper::load_creds(&creds)) {
         printf("Failed to load credentials from EEPROM.\n");
         printf("Generating new credentials...\n");
@@ -133,7 +135,8 @@ int main(void)
     mesh.setMyPublicKey(creds.pub_key);
     mesh.setMyPrivateKey(creds.priv_key);
     memset(&creds, 0, sizeof(creds)); // Clear private key from memory after use
-    
+
+    // setup other meshtastic configs
     mesh.setOwner("RIOT-OS", "RIOT");
     mesh.onReceivePKI(lookupPublicKey);
     // start meshtastic
@@ -142,12 +145,9 @@ int main(void)
         return 1;
     }
     printf("Meshtastic initialized.\n");
-
     mesh.setDefaultChannel();
     printf("Channel is Set.\n");
-
     printf("Meshtastic node number: 0x%lX\n", (long)mesh.getNodeNum());
-
     LED1_TOGGLE;
     printf("Waiting for next packets...\n");
     while (1) {
