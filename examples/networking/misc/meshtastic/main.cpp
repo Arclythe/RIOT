@@ -12,6 +12,7 @@
 #include "RadioLib.h"
 #include "radiolib_riotos.h"
 #include "radiolib_riotos_params.h"
+#include "shell.h"
 
 // Offered by Libmeshtasticleaf
 #include "MeshTypes.h"
@@ -49,10 +50,70 @@ extern "C" void init_radiolib(void)
     }
 }
 
-const uint8_t myChannelPSK[] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
-                                0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
-                                0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18,
-                                0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20};
+int echo_command(int argc, char **argv)
+{
+    /* check that the command is called correctly */
+    if (argc != 2) {
+        puts("usage: echo <message>");
+        puts("Note: to echo multiple words wrap the message in \"\"");
+        return 1;
+    }
+
+    /* print the first argument */
+    puts(argv[1]);
+
+    return 0;
+}
+
+/* [TASK 2: register your new command here] */
+SHELL_COMMAND(echo, "Echo a message", echo_command);
+
+/**
+ * @code
+ * int main(void)
+{
+    char line_buf[SHELL_DEFAULT_BUFSIZE];
+    shell_run(NULL, line_buf, SHELL_DEFAULT_BUFSIZE);
+    return 0;
+}
+
+ *
+ */
+
+struct RemoteNode {
+    uint32_t nodeNum;
+    uint8_t publicKey[32];
+};
+
+// Fill both in from the other node. The number is not free: it is the CRC-32
+// of the key, which lookupPublicKey() below checks.
+RemoteNode knownNodes[] = { { 0x11223344,
+                              { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } } };
+const int numKnownNodes = sizeof(knownNodes) / sizeof(knownNodes[0]);
+
+// Supplies a sender's public key when decrypting. A node number is the CRC-32
+// of the key, so a table entry that disagrees is wrong and must not be used.
+bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
+{
+    for (int i = 0; i < numKnownNodes; i++) {
+        if (knownNodes[i].nodeNum != nodeNum) {
+            continue;
+        }
+        if (!libmeshtastic_leaf::MeshCryptoPKI::isUsablePublicKey(knownNodes[i].publicKey) ||
+            libmeshtastic_leaf::MeshNodeId::nodeNumFromPublicKey(knownNodes[i].publicKey, 32) !=
+                nodeNum) {
+            printf("Table entry rejected: key does not match the node " "number\n");
+            return false;
+        }
+        memcpy(pubKey, knownNodes[i].publicKey, 32);
+        return true;
+    }
+    printf("Unknown PKI sender: 0x");
+    printf("%02X\n", nodeNum);
+    return false;
+}
 
 int main(void)
 {
@@ -70,9 +131,6 @@ int main(void)
     mesh_config.hopLimit = 3;
     printf("Meshtastic config is set.\n");
 
-    
-
-    
     // setup keys
     uint8_t publicKey[32], privateKey[32];
     if (!libmeshtastic_leaf::libmeshtastic_leaf::generateKeyPair(publicKey, privateKey)) {
@@ -87,6 +145,8 @@ int main(void)
     printf("Meshtastic keys set.\n");
 
     mesh.setOwner("RIOT-OS", "RIOT");
+    
+    mesh.onReceivePKI(lookupPublicKey);
 
     // start meshtastic
     if (!mesh.begin(mesh_config, riot_radio)) {
@@ -95,7 +155,7 @@ int main(void)
     }
     printf("Meshtastic initialized.\n");
 
-    mesh.setChannel(myChannelPSK, sizeof(myChannelPSK), "MyChannel");
+    mesh.setDefaultChannel();
     printf("Channel is Set.\n");
 
     printf("Meshtastic node number: 0x%lX\n", (long)mesh.getNodeNum());
@@ -164,7 +224,7 @@ int main(void)
             uint32_t packetId = mesh.sendText("Hello from libmeshtastic_leaf!");
             if (packetId != 0) {
                 printf("Sent! Packet ID: 0x");
-                printf("%02X\n",(unsigned int) packetId);
+                printf("%02X\n", (unsigned int)packetId);
             }
             else {
                 printf("Failed to send!\n");
