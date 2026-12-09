@@ -1,22 +1,24 @@
 // Standard Libraries
-#include <MeshTypes.h>
-#include <protocols/PhysicalLayer/PhysicalLayer.h>
-#include <stdio.h>
-#include <string>
+#include <cstdio>
+#include <cstring>
 
-// offered by RIOT
+// offered by base RIOT
 #include "board.h"
-#include "radiolib_riotos.h"
-#include "radiolib_riotos_params.h"
 #include "ztimer.h"
 #define ENABLE_DEBUG 0
 #include "debug.h"
 
-// Offered by RadioLib
-#include <RadioLib.h>
+// offered by RIOT Packages
+#include "RadioLib.h"
+#include "radiolib_riotos.h"
+#include "radiolib_riotos_params.h"
 
 // Offered by Libmeshtasticleaf
+#include "MeshTypes.h"
 #include "libmeshtastic_leaf.h"
+
+// Offered by glue codes
+#include "Arduino.h"
 
 static libmeshtastic_leaf::libmeshtastic_leaf mesh;
 static libmeshtastic_leaf::RadioConfig radio_config;
@@ -27,6 +29,8 @@ static Module _mod(&_hal, CONFIG_RADIOLIB_SPI_NSS, CONFIG_RADIOLIB_IRQ, CONFIG_R
                    CONFIG_RADIOLIB_GPIO);
 static SX1276 _radio = &_mod;
 PhysicalLayer *riot_radio = &_radio;
+
+unsigned long lastSendTime = 0;
 
 extern "C" void init_radiolib(void)
 {
@@ -45,6 +49,11 @@ extern "C" void init_radiolib(void)
     }
 }
 
+const uint8_t myChannelPSK[] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+                                0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
+                                0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18,
+                                0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20};
+
 int main(void)
 {
     /* Sleep so that we do not miss this message while connecting */
@@ -61,17 +70,9 @@ int main(void)
     mesh_config.hopLimit = 3;
     printf("Meshtastic config is set.\n");
 
-    mesh.setOwner("RIOT-OS", "RIOT");
+    
 
     
-    // start meshtastic
-    if (!mesh.begin(mesh_config, riot_radio)) {
-        printf("Meshtastic initialization failed.\n");
-        return 1;
-    }
-    mesh.setDefaultChannel();
-    printf("Meshtastic initialized.\n");
-    printf("Meshtastic node number: %lx\n", (long)mesh.getNodeNum());
     // setup keys
     uint8_t publicKey[32], privateKey[32];
     if (!libmeshtastic_leaf::libmeshtastic_leaf::generateKeyPair(publicKey, privateKey)) {
@@ -85,9 +86,24 @@ int main(void)
     memset(privateKey, 0, sizeof(privateKey)); // Clear private key from memory after use
     printf("Meshtastic keys set.\n");
 
+    mesh.setOwner("RIOT-OS", "RIOT");
+
+    // start meshtastic
+    if (!mesh.begin(mesh_config, riot_radio)) {
+        printf("Meshtastic initialization failed.\n");
+        return 1;
+    }
+    printf("Meshtastic initialized.\n");
+
+    mesh.setChannel(myChannelPSK, sizeof(myChannelPSK), "MyChannel");
+    printf("Channel is Set.\n");
+
+    printf("Meshtastic node number: 0x%lX\n", (long)mesh.getNodeNum());
+
     LED1_TOGGLE;
     printf("Waiting for next packets...\n");
     while (1) {
+        // receive packets
         mesh.update();
         if (mesh.available()) {
             libmeshtastic_leaf::MeshPacket packet;
@@ -139,6 +155,20 @@ int main(void)
             ztimer_sleep(ZTIMER_SEC, 1);
             LED1_TOGGLE;
             printf("Waiting for next packets...\n");
+        }
+
+        // broadcast packets every 10 seconds
+        if (millis() - lastSendTime > 30000) {
+            lastSendTime = millis();
+            printf("Sending broadcast message...\n");
+            uint32_t packetId = mesh.sendText("Hello from libmeshtastic_leaf!");
+            if (packetId != 0) {
+                printf("Sent! Packet ID: 0x");
+                printf("%02X\n",(unsigned int) packetId);
+            }
+            else {
+                printf("Failed to send!\n");
+            }
         }
     }
 }
