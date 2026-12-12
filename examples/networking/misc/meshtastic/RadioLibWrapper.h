@@ -4,18 +4,20 @@
 #include "board.h"
 #include "radiolib_riotos.h"
 #include "radiolib_riotos_params.h"
+#include "PhysicalLayerMock.h"
 
 class RadioLibWrapper {
 private: // variables
     RiotHal *_hal;
     Module *_mod;
     SX1276 *_radio;
+    PhysicalLayer* _phy_layer;
 
 public: // Constructors and Destructors
-    RadioLibWrapper(): _hal(nullptr), _mod(nullptr), _radio(nullptr)
+    RadioLibWrapper(): _hal(nullptr), _mod(nullptr), _radio(nullptr), _phy_layer(nullptr)
     {
 #ifdef NATIVE
-        // do something
+        _phy_layer = new PhysicalLayerMock();
 #else
         _hal = new RiotHal(CONFIG_RADIOLIB_SPI, CONFIG_RADIOLIB_SPI_CLK);
         _mod = new Module(_hal, CONFIG_RADIOLIB_SPI_NSS, CONFIG_RADIOLIB_IRQ, CONFIG_RADIOLIB_RESET,
@@ -32,6 +34,7 @@ public: // Constructors and Destructors
             assert(false && "RadioLibWrapper: Failed to set frequency");
             return;
         }
+        _phy_layer = _radio;
 #endif
     }
     virtual ~RadioLibWrapper(){
@@ -52,6 +55,6 @@ public: // Constructors and Destructors
 public:
     PhysicalLayer *getPhysicalLayer()
     {
-        return _radio;
+        return _phy_layer;
     }
 };
