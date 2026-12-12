@@ -97,13 +97,14 @@ static int cmd_mt(int argc, char **argv)
         if (id != 0) {
             printf("Sent! ID: 0x");
             printf("%lX\n", (unsigned long)id);
+            return 0;
         }
         else {
             printf("Send failed!\n");
             return 1;
         }
         break;
-    }
+    } // case 2
     case 3: {
         const char *destination_node = argv[1];
         const char *message = argv[2];
@@ -132,17 +133,15 @@ static int cmd_mt(int argc, char **argv)
                 if (id != 0) {
                     printf("Sent! ID: 0x");
                     printf("%lX\n", (unsigned long)id);
+                    return 0;
                 }
-                else {
-                    printf("Send failed!\n");
-                    return 1;
-                }
-                break;
+                printf("Send failed!\n");
+                return 1;
             }
-
             printf("Usage: #NODEID message\n");
             return 1;
-        }
+        } // destination_node[0] == '#'
+
         if (destination_node[0] == '@') {
             uint32_t destNode = strtoul(destination_node + 1, NULL, 16);
             if (destNode != 0 && strlen(message) > 0) {
@@ -154,18 +153,16 @@ static int cmd_mt(int argc, char **argv)
                 if (id != 0) {
                     printf("Sent! ID: 0x");
                     printf("%lX\n", (unsigned long)id);
+                    return 0;
                 }
-                else {
-                    printf("Send failed!\n");
-                    return 1;
-                }
-                return 0;
+                printf("Send failed!\n");
+                return 1;
             }
             printf("Usage: @NODEID message\n");
             return 1;
-        }
+        } // destination_node[0] == '@'
         break;
-    }
+    } // case 3
     default:
         break;
     } // switch case
