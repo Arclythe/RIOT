@@ -50,10 +50,9 @@ static meshtastic_creds_t creds;
 static char shell_stack[THREAD_STACKSIZE_MAIN];
 static char line_buf[SHELL_DEFAULT_BUFSIZE];
 
-
 // Supplies a sender's public key when decrypting. A node number is the CRC-32
 // of the key, so a table entry that disagrees is wrong and must not be used.
-bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
+static bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
 {
     for (int i = 0; i < numKnownNodes; i++) {
         if (knownNodes[i].nodeNum != nodeNum) {
@@ -73,7 +72,7 @@ bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
     return false;
 }
 
-void printHex(const uint8_t *data, size_t len)
+static void printHex(const uint8_t *data, size_t len)
 {
     for (size_t i = 0; i < 8; i++) {
         for (size_t j = 0; j < 8; j++) {
@@ -89,18 +88,112 @@ void printHex(const uint8_t *data, size_t len)
 
 static int cmd_mt(int argc, char **argv)
 {
-    if (argc != 2) {
+    if (argc < 2 || argc > 3) {
         printf("Commands:\n");
         printf("  mt <message>         - Broadcast (channel encrypted)\n");
         printf("  mt @NODEID <message> - Direct message (channel encrypted)\n");
         printf("  mt #NODEID <message> - PKI encrypted message\n");
         return 1;
     }
+    char *input = argv[1];
+
+    if (input[0] == '#') {
+        char *space = strchr(input, ' ');
+        if (space && (space - input) > 1) {
+            char nodeIdStr[16];
+            int len = space - input - 1;
+            if (len > 15) {
+                len = 15;
+            }
+            strncpy(nodeIdStr, input + 1, len);
+            nodeIdStr[len] = '\0';
+
+            uint32_t destNode = strtoul(nodeIdStr, NULL, 16);
+            const char *message = space + 1;
+
+            if (destNode != 0 && strlen(message) > 0) {
+                const uint8_t *remotePubKey = nullptr;
+                for (int i = 0; i < numKnownNodes; i++) {
+                    if (knownNodes[i].nodeNum == destNode) {
+                        remotePubKey = knownNodes[i].publicKey;
+                        break;
+                    }
+                }
+
+                if (remotePubKey == nullptr) {
+                    printf("No public key for node 0x\n");
+                    printf("%lX\n", (unsigned long)destNode);
+                    return 1;
+                }
+
+                printf("PKI encrypting to 0x");
+                printf("%lX\n", (unsigned long)destNode);
+                printf(": ");
+                printf("%s\n", message);
+
+                uint32_t id = mesh.sendTextPKI(message, destNode, remotePubKey);
+                if (id != 0) {
+                    printf("Sent! ID: 0x");
+                    printf("%lX\n", (unsigned long)id);
+                }
+                else {
+                    printf("Send failed!\n");
+                }
+                return 1;
+            }
+        }
+        printf("Usage: #NODEID message\n");
+        return 1;
+    }
+    if (input[0] == '@') {
+        char *space = strchr(input, ' ');
+        if (space && (space - input) > 1) {
+            char nodeIdStr[16];
+            int len = space - input - 1;
+            if (len > 15) {
+                len = 15;
+            }
+            strncpy(nodeIdStr, input + 1, len);
+            nodeIdStr[len] = '\0';
+
+            uint32_t destNode = strtoul(nodeIdStr, NULL, 16);
+            const char *message = space + 1;
+
+            if (destNode != 0 && strlen(message) > 0) {
+                printf("Sending to 0x");
+                printf("%lX", (unsigned long)destNode);
+                printf(": ");
+                printf("%s\n", message);
+
+                uint32_t id = mesh.sendText(message, destNode);
+                if (id != 0) {
+                    printf("Sent! ID: 0x");
+                    printf("%lX\n", (unsigned long)id);
+                }
+                else {
+                    printf("Send failed!\n");
+                }
+                return 1;
+            }
+        }
+        printf("Usage: @NODEID message\n");
+        return 1;
+    }
+
+    printf("Broadcasting: ");
+    printf("%s\n", input);
+    uint32_t id = mesh.sendText(input);
+    if (id != 0) {
+        printf("Sent! ID: 0x");
+        printf("%lX\n", (unsigned long)id);
+    }
+    else {
+        printf("Send failed!\n");
+    }
 
     return 0;
 }
 static const shell_command_t commands[] = { { "mt", "meshtastic shell", cmd_mt } };
-
 
 static void *shell_thread(void *arg)
 {
@@ -146,18 +239,12 @@ int main(void)
         mesh.generateKeyPair(creds.pub_key, creds.priv_key);
         EepromHelper::save_creds(creds);
         printf("Saved new credentials to EEPROM:\n");
-        printf("Public key:\n");
-        printHex(creds.pub_key, sizeof(creds.pub_key));
-        printf("Private key: \n");
-        printHex(creds.priv_key, sizeof(creds.priv_key));
     }
     else {
         printf("Loaded credentials from EEPROM:\n");
-        printf("Public key:\n");
-        printHex(creds.pub_key, sizeof(creds.pub_key));
-        printf("Private key: \n");
-        printHex(creds.priv_key, sizeof(creds.priv_key));
     }
+    printf("Your PUBLIC key (share this with other nodes):\n");
+    printHex(creds.pub_key, sizeof(creds.pub_key));
     mesh.setMyPublicKey(creds.pub_key);
     mesh.setMyPrivateKey(creds.priv_key);
     memset(&creds, 0, sizeof(creds)); // Clear private key from memory after use

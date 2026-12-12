@@ -9,11 +9,12 @@
 
 #ifdef MODULE_PERIPH_EEPROM
 #  include "periph/eeprom.h"
+#endif
 typedef struct {
     uint8_t pub_key[16];
     uint8_t priv_key[16];
 } meshtastic_creds_t;
-#endif
+
 
 class EepromHelper {
 public:

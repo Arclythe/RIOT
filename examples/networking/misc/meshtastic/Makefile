@@ -12,7 +12,11 @@ USEPKG += meshtastic
 
 FEATURES_REQUIRED += cpp # basic C++ support
 FEATURES_REQUIRED += libstdcpp # libstdc++ support (for #include <cstdio>)
-FEATURES_REQUIRED += periph_eeprom
+
+ifneq ($(BOARD),native)
+  FEATURES_REQUIRED += periph_eeprom
+endif
+
 USEMODULE += cpp_new_delete
 
 # include radio auto-init if the BOARD is not native (for testing purposes)
