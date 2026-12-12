@@ -82,29 +82,34 @@ static void printHex(const uint8_t *data, size_t len)
 
 static int cmd_mt(int argc, char **argv)
 {
-    if (argc < 2 || argc > 3) {
-        printf("Commands:\n");
-        printf("  mt <message>         - Broadcast (channel encrypted)\n");
-        printf("  mt @NODEID <message> - Direct message (channel encrypted)\n");
-        printf("  mt #NODEID <message> - PKI encrypted message\n");
-        return 1;
+    switch (argc) {
+    case 2: {
+        if (argv[1][0] == '#') {
+            printf("Usage: #NODEID message\n");
+            return 1;
+        }
+        if (argv[1][0] == '@') {
+            printf("Usage: @NODEID message\n");
+            return 1;
+        }
+        printf("Broadcasting: %s\n", argv[1]);
+        uint32_t id = mesh.sendText(argv[1]);
+        if (id != 0) {
+            printf("Sent! ID: 0x");
+            printf("%lX\n", (unsigned long)id);
+        }
+        else {
+            printf("Send failed!\n");
+            return 1;
+        }
+        break;
     }
-    char *input = argv[1];
+    case 3: {
+        const char *destination_node = argv[1];
+        const char *message = argv[2];
 
-    if (input[0] == '#') {
-        char *space = strchr(input, ' ');
-        if (space && (space - input) > 1) {
-            char nodeIdStr[16];
-            int len = space - input - 1;
-            if (len > 15) {
-                len = 15;
-            }
-            strncpy(nodeIdStr, input + 1, len);
-            nodeIdStr[len] = '\0';
-
-            uint32_t destNode = strtoul(nodeIdStr, NULL, 16);
-            const char *message = space + 1;
-
+        if (destination_node[0] == '#') {
+            uint32_t destNode = strtoul(destination_node + 1, NULL, 16);
             if (destNode != 0 && strlen(message) > 0) {
                 const uint8_t *remotePubKey = nullptr;
                 for (int i = 0; i < numKnownNodes; i++) {
@@ -113,13 +118,11 @@ static int cmd_mt(int argc, char **argv)
                         break;
                     }
                 }
-
                 if (remotePubKey == nullptr) {
-                    printf("No public key for node 0x\n");
+                    printf("No public key for node 0x");
                     printf("%lX\n", (unsigned long)destNode);
                     return 1;
                 }
-
                 printf("PKI encrypting to 0x");
                 printf("%lX\n", (unsigned long)destNode);
                 printf(": ");
@@ -132,33 +135,21 @@ static int cmd_mt(int argc, char **argv)
                 }
                 else {
                     printf("Send failed!\n");
+                    return 1;
                 }
-                return 1;
+                break;
             }
+
+            printf("Usage: #NODEID message\n");
+            return 1;
         }
-        printf("Usage: #NODEID message\n");
-        return 1;
-    }
-    if (input[0] == '@') {
-        char *space = strchr(input, ' ');
-        if (space && (space - input) > 1) {
-            char nodeIdStr[16];
-            int len = space - input - 1;
-            if (len > 15) {
-                len = 15;
-            }
-            strncpy(nodeIdStr, input + 1, len);
-            nodeIdStr[len] = '\0';
-
-            uint32_t destNode = strtoul(nodeIdStr, NULL, 16);
-            const char *message = space + 1;
-
+        if (destination_node[0] == '@') {
+            uint32_t destNode = strtoul(destination_node + 1, NULL, 16);
             if (destNode != 0 && strlen(message) > 0) {
                 printf("Sending to 0x");
                 printf("%lX", (unsigned long)destNode);
                 printf(": ");
                 printf("%s\n", message);
-
                 uint32_t id = mesh.sendText(message, destNode);
                 if (id != 0) {
                     printf("Sent! ID: 0x");
@@ -166,26 +157,23 @@ static int cmd_mt(int argc, char **argv)
                 }
                 else {
                     printf("Send failed!\n");
+                    return 1;
                 }
-                return 1;
+                return 0;
             }
+            printf("Usage: @NODEID message\n");
+            return 1;
         }
-        printf("Usage: @NODEID message\n");
-        return 1;
+        break;
     }
-
-    printf("Broadcasting: ");
-    printf("%s\n", input);
-    uint32_t id = mesh.sendText(input);
-    if (id != 0) {
-        printf("Sent! ID: 0x");
-        printf("%lX\n", (unsigned long)id);
-    }
-    else {
-        printf("Send failed!\n");
-    }
-
-    return 0;
+    default:
+        break;
+    } // switch case
+    printf("Commands:\n");
+    printf("  mt <message>         - Broadcast (channel encrypted)\n");
+    printf("  mt @NODEID <message> - Direct message (channel encrypted)\n");
+    printf("  mt #NODEID <message> - PKI encrypted message\n");
+    return 1;
 }
 static const shell_command_t commands[] = { { "mt", "meshtastic shell", cmd_mt } };
 
@@ -235,9 +223,9 @@ int main(void)
     mesh.onReceivePKI(lookupPublicKey);
     printf("callback function is set.\n");
 
-    RadioLibWrapper* external_radio = new RadioLibWrapper();
-    PhysicalLayer* riot_radio = external_radio->getPhysicalLayer();
-    if(riot_radio == nullptr) {
+    RadioLibWrapper *external_radio = new RadioLibWrapper();
+    PhysicalLayer *riot_radio = external_radio->getPhysicalLayer();
+    if (riot_radio == nullptr) {
         printf("Radio is nullptr. Exiting.\n");
         return 1;
     }
