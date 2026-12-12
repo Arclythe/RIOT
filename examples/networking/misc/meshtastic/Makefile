@@ -12,9 +12,10 @@ USEPKG += meshtastic
 
 FEATURES_REQUIRED += cpp # basic C++ support
 FEATURES_REQUIRED += libstdcpp # libstdc++ support (for #include <cstdio>)
-
 ifneq ($(BOARD),native)
   FEATURES_REQUIRED += periph_eeprom
+else
+  CFLAGS += -DNATIVE
 endif
 
 USEMODULE += cpp_new_delete

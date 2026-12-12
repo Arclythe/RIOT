@@ -3,7 +3,7 @@
 #include <cstring>
 
 // offered by base RIOT
-#include "board.h"
+
 #include "ztimer.h"
 #define ENABLE_DEBUG 0
 #include "debug.h"
@@ -11,8 +11,6 @@
 
 // offered by RIOT Packages
 #include "RadioLib.h"
-#include "radiolib_riotos.h"
-#include "radiolib_riotos_params.h"
 
 // Offered by Libmeshtasticleaf
 #include "MeshTypes.h"
@@ -21,6 +19,7 @@
 // Offered by glue codes
 #include "Arduino.h"
 #include "EepromHelper.h"
+#include "RadioLibWrapper.h"
 
 struct RemoteNode {
     uint32_t nodeNum;
@@ -39,11 +38,6 @@ static libmeshtastic_leaf::libmeshtastic_leaf mesh;
 static libmeshtastic_leaf::RadioConfig radio_config;
 static libmeshtastic_leaf::MeshConfig mesh_config;
 
-static RiotHal _hal(CONFIG_RADIOLIB_SPI, CONFIG_RADIOLIB_SPI_CLK);
-static Module _mod(&_hal, CONFIG_RADIOLIB_SPI_NSS, CONFIG_RADIOLIB_IRQ, CONFIG_RADIOLIB_RESET,
-                   CONFIG_RADIOLIB_GPIO);
-static SX1276 _radio = &_mod;
-static PhysicalLayer *riot_radio = &_radio;
 static unsigned long lastSendTime = 0;
 static meshtastic_creds_t creds;
 
@@ -209,22 +203,7 @@ int main(void)
     puts("Starting meshtastic leaf on RIOT-OS");
     printf("You are running RIOT on a(n) %s board. CPU is %s.\n", RIOT_BOARD, RIOT_CPU);
 
-    // initialize physical radio
-    int16_t state = _radio.begin();
-    if (state != RADIOLIB_ERR_NONE) {
-        DEBUG("[radiolib] begin failed: %d\n", state);
-        riot_radio = NULL;
-        return 1;
-    }
-    state = _radio.setFrequency(CONFIG_RADIOLIB_FREQ);
-    if (state != RADIOLIB_ERR_NONE) {
-        DEBUG("[radiolib] setFrequency failed: %d\n", state);
-        riot_radio = NULL;
-        return 1;
-    }
-
     // configure radio and meshconfig
-    _radio.setCRC(2);
     radio_config.region = libmeshtastic_leaf::RegionCode::REGION_EU_868;
     radio_config.preset = libmeshtastic_leaf::PRESET_LONG_FAST;
     mesh_config.radio = radio_config;
@@ -247,11 +226,22 @@ int main(void)
     printHex(creds.pub_key, sizeof(creds.pub_key));
     mesh.setMyPublicKey(creds.pub_key);
     mesh.setMyPrivateKey(creds.priv_key);
+    printf("key pairs are saved in meshtastic.\n");
     memset(&creds, 0, sizeof(creds)); // Clear private key from memory after use
 
     // setup other meshtastic configs
     mesh.setOwner("RIOT-OS", "RIOT");
+    printf("owner is set.\n");
     mesh.onReceivePKI(lookupPublicKey);
+    printf("callback function is set.\n");
+
+    RadioLibWrapper* external_radio = new RadioLibWrapper();
+    PhysicalLayer* riot_radio = external_radio->getPhysicalLayer();
+    if(riot_radio == nullptr) {
+        printf("Radio is nullptr. Exiting.\n");
+        return 1;
+    }
+    printf("Radio initialized successfully.\n");
     // start meshtastic
     if (!mesh.begin(mesh_config, riot_radio)) {
         printf("Meshtastic initialization failed.\n");
