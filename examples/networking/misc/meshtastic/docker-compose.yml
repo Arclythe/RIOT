@@ -13,6 +13,6 @@ services:
     # restart: unless-stopped
     environment:
       BUILD_IN_DOCKER: "0"
-      BOARD: "native"
+      BOARD: "native64"
       #TOOLCHAIN: "llvm"
     command: ["sh", "-c", "make -j && make term"]
