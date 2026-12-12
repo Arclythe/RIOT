@@ -34,7 +34,20 @@ public: // Constructors and Destructors
         }
 #endif
     }
-    virtual ~RadioLibWrapper() = default;
+    virtual ~RadioLibWrapper(){
+        if (_radio) {
+            delete _radio;
+            _radio = nullptr;
+        }
+        if (_mod) {
+            delete _mod;
+            _mod = nullptr;
+        }
+        if (_hal) {
+            delete _hal;
+            _hal = nullptr;
+        }
+    }
 
 public:
     PhysicalLayer *getPhysicalLayer()
