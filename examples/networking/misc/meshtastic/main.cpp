@@ -28,10 +28,33 @@ struct RemoteNode {
 
 // Fill both in from the other node. The number is not free: it is the CRC-32
 // of the key, which lookupPublicKey() below checks.
-RemoteNode knownNodes[] = { { 0x11223344,
-                              { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } } };
+
+/**
+L's Public Key
+52 49 4F 54 00 0B 58 90
+C3 43 02 35 70 B3 D5 7E
+D0 01 1C F4 75 4F B7 FF
+04 9E 2F 39 15 8C 47 34
+node number: 0xA24DBC6A
+
+I's Public Key
+18 0E 81 F4 BC D1 DA 1F
+76 F3 0C C7 00 F3 D2 84
+74 20 4B 26 91 ED 60 4F
+19 82 A7 D7 0C 79 7C 16
+node number: 0xF00A5830
+*/
+RemoteNode board_l = { 0xA24DBC6A,
+                       { 0x52, 0x49, 0x4F, 0x54, 0x00, 0x0B, 0x58, 0x90, 0xC3, 0x43, 0x02,
+                         0x35, 0x70, 0xB3, 0xD5, 0x7E, 0xD0, 0x01, 0x1C, 0xF4, 0x75, 0x4F,
+                         0xB7, 0xFF, 0x04, 0x9E, 0x2F, 0x39, 0x15, 0x8C, 0x47, 0x34 } };
+RemoteNode board_i = { 0xF00A5830,
+                       { 0x18, 0x0E, 0x81, 0xF4, 0xBC, 0xD1, 0xDA, 0x1F, 0x76, 0xF3, 0x0C,
+                         0xC7, 0x00, 0xF3, 0xD2, 0x84, 0x74, 0x20, 0x4B, 0x26, 0x91, 0xED,
+                         0x60, 0x4F, 0x19, 0x82, 0xA7, 0xD7, 0x0C, 0x79, 0x7C, 0x16 } };
+
+RemoteNode knownNodes[] = { board_l, board_i };
+
 const int numKnownNodes = sizeof(knownNodes) / sizeof(knownNodes[0]);
 
 static libmeshtastic_leaf::libmeshtastic_leaf mesh;
@@ -44,21 +67,46 @@ static meshtastic_creds_t creds;
 static char shell_stack[THREAD_STACKSIZE_MAIN];
 static char line_buf[SHELL_DEFAULT_BUFSIZE];
 
+static void printHex(const uint8_t *data, size_t len)
+{
+    printf("len: %ld\n", (long)len);
+    for (size_t offset = 0; offset < len; offset += 8) {
+        size_t remaining = len - offset;
+        size_t count = remaining < 8 ? remaining : 8;
+
+        for (size_t i = 0; i < count; i++) {
+            printf("%02X ", data[offset + i]);
+        }
+        printf("\n");
+    }
+}
+
 // Supplies a sender's public key when decrypting. A node number is the CRC-32
 // of the key, so a table entry that disagrees is wrong and must not be used.
 static bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
 {
+    printf("searching matching pubKey...\n");
     for (int i = 0; i < numKnownNodes; i++) {
         if (knownNodes[i].nodeNum != nodeNum) {
             continue;
         }
-        if (!libmeshtastic_leaf::MeshCryptoPKI::isUsablePublicKey(knownNodes[i].publicKey) ||
-            libmeshtastic_leaf::MeshNodeId::nodeNumFromPublicKey(knownNodes[i].publicKey, 32) !=
-                nodeNum) {
-            printf("Table entry rejected: key does not match the node " "number\n");
+        if (!libmeshtastic_leaf::MeshCryptoPKI::isUsablePublicKey(knownNodes[i].publicKey)) {
+            printf("public is not useable.\n");
+            return false;
+        }
+        uint32_t derived_nodeNum =
+            libmeshtastic_leaf::MeshNodeId::nodeNumFromPublicKey(knownNodes[i].publicKey, 32);
+        if (derived_nodeNum != nodeNum) {
+            // Table entry rejected. the derived nodenum from public key is 808C1579. expected:
+            // F00A5830
+            printf(
+                "Table entry rejected. the derived nodenum from public key is %02lX. expected: %02lX\n",
+                (long)derived_nodeNum, (long)nodeNum);
             return false;
         }
         memcpy(pubKey, knownNodes[i].publicKey, 32);
+        printf("found matching pubKey:");
+        printHex(pubKey, 32);
         return true;
     }
     printf("Unknown PKI sender: 0x");
@@ -66,19 +114,7 @@ static bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
     return false;
 }
 
-static void printHex(const uint8_t *data, size_t len)
-{
-    for (size_t i = 0; i < 8; i++) {
-        for (size_t j = 0; j < 8; j++) {
-            if (i * 8 + j >= len) {
-                printf("\n");
-                return;
-            }
-            printf("%02X ", data[i * 8 + j]);
-        }
-        printf("\n");
-    }
-}
+
 
 static int cmd_mt(int argc, char **argv)
 {
@@ -243,13 +279,13 @@ int main(void)
     kernel_pid_t my_thread;
     my_thread = thread_create(shell_stack, sizeof(shell_stack), THREAD_PRIORITY_MAIN - 1, 0,
                               shell_thread, (void *)commands, "my_thread");
+
     while (1) {
         // receive packets
         mesh.update();
         while (mesh.available()) {
             libmeshtastic_leaf::MeshPacket packet;
             libmeshtastic_leaf::ReceiveResult result = mesh.receive(packet);
-            LED1_TOGGLE;
             switch (result) {
             case libmeshtastic_leaf::ReceiveResult::OK: {
                 printf("--- Received Packet ---\n");
@@ -292,9 +328,9 @@ int main(void)
             default:
                 printf("Receive failed with code %d\n", (int)result);
                 break;
-            }
-            ztimer_sleep(ZTIMER_MSEC, 500);
-            LED1_TOGGLE;
+            } 
         }
+        // ztimer_sleep(ZTIMER_MSEC, 5000);
+        // mesh.sendTextPKI("Hi there", board_i.nodeNum, board_i.publicKey);
     }
 }
