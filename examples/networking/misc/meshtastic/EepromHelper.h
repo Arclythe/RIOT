@@ -11,8 +11,8 @@
 #  include "periph/eeprom.h"
 #endif
 typedef struct {
-    uint8_t pub_key[16];
-    uint8_t priv_key[16];
+    uint8_t pub_key[32];
+    uint8_t priv_key[32];
 } meshtastic_creds_t;
 
 
