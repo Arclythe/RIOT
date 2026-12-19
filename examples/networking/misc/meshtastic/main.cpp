@@ -1,4 +1,5 @@
 // Standard Libraries
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 
@@ -29,28 +30,27 @@ struct RemoteNode {
 };
 /**
 L's Public Key
-F3 D9 AE E2 A1 FA 85 62
-A5 FD 5F 12 D4 28 97 0D
-56 75 07 0A A0 E0 F6 E7
-21 15 30 12 A4 C0 3E 71
-node number: 0x9BCBE55E
+2026-12-19 13:31:31,214 # F5 FA EE B0 16 54 53 9C
+2026-12-19 13:31:31,216 # 59 8D 79 A7 59 A5 90 DD
+2026-12-19 13:31:31,219 # 0F E2 71 95 36 9E 75 05
+2026-12-19 13:31:31,221 # 1E 5A 8D 1E 06 E3 C7 59
+0x6110E1E7
 
 I's Public Key
-C6 D0 0E 9B E6 12 9A 32
-45 69 52 7D 8D FD FA AC
-2D C4 16 FC 37 64 71 39
-95 20 25 4C 19 08 19 64
-node number: 0x405E6601
+2026-12-19 13:30:33,659 # A2 5C 31 94 9A 02 FA 0A
+2026-12-19 13:30:33,662 # 90 C4 64 DB B2 A3 8A ED
+2026-12-19 13:30:33,664 # 62 D0 F8 30 5D 03 00 69
+2026-12-19 13:30:33,667 # 3D 92 82 88 E9 EB 49 21
+0x7D584AA9
 */
-RemoteNode board_l = { 0x9BCBE55E,
-                       { 0xF3, 0xD9, 0xAE, 0xE2, 0xA1, 0xFA, 0x85, 0x62, 0xA5, 0xFD, 0x5F,
-                         0x12, 0xD4, 0x28, 0x97, 0x0D, 0x56, 0x75, 0x07, 0x0A, 0xA0, 0xE0,
-                         0xF6, 0xE7, 0x21, 0x15, 0x30, 0x12, 0xA4, 0xC0, 0x3E, 0x71 } };
-RemoteNode board_i = { 0x405E6601,
-                       { 0xC6, 0xD0, 0x0E, 0x9B, 0xE6, 0x12, 0x9A, 0x32, 0x45, 0x69, 0x52,
-                         0x7D, 0x8D, 0xFD, 0xFA, 0xAC, 0x2D, 0xC4, 0x16, 0xFC, 0x37, 0x64,
-                         0x71, 0x39, 0x95, 0x20, 0x25, 0x4C, 0x19, 0x08, 0x19, 0x64 } };
-
+RemoteNode board_l = { 0x6110E1E7,
+                       { 0xF5, 0xFA, 0xEE, 0xB0, 0x16, 0x54, 0x53, 0x9C, 0x59, 0x8D, 0x79,
+                         0xA7, 0x59, 0xA5, 0x90, 0xDD, 0x0F, 0xE2, 0x71, 0x95, 0x36, 0x9E,
+                         0x75, 0x05, 0x1E, 0x5A, 0x8D, 0x1E, 0x06, 0xE3, 0xC7, 0x59 } };
+RemoteNode board_i = { 0x7D584AA9,
+                       { 0xA2, 0x5C, 0x31, 0x94, 0x9A, 0x02, 0xFA, 0x0A, 0x90, 0xC4, 0x64,
+                         0xDB, 0xB2, 0xA3, 0x8A, 0xED, 0x62, 0xD0, 0xF8, 0x30, 0x5D, 0x03,
+                         0x00, 0x69, 0x3D, 0x92, 0x82, 0x88, 0xE9, 0xEB, 0x49, 0x21 } };
 RemoteNode knownNodes[] = { board_l, board_i };
 
 const int numKnownNodes = sizeof(knownNodes) / sizeof(knownNodes[0]);
@@ -62,7 +62,7 @@ static unsigned long lastSendTime = 0;
 
 static char shell_stack[THREAD_STACKSIZE_MAIN];
 static char line_buf[SHELL_DEFAULT_BUFSIZE];
-static volatile bool listening = true;
+static std::atomic<bool> listening{ true };
 
 // Supplies a sender's public key when decrypting. A node number is the CRC-32
 // of the key, so a table entry that disagrees is wrong and must not be used.
@@ -111,8 +111,9 @@ static int cmd_mt(int argc, char **argv)
         }
         if (strcmp(argv[1], "wipe") == 0) {
             printf("Wiping credentials and generating new key pair...\n");
-            meshtastic_creds_t creds;
+            meshtastic_creds_t creds = {};
             mesh.generateKeyPair(creds.pub_key, creds.priv_key);
+            creds.listening = listening.load();
             CredentialManager::save_creds(creds);
             printf("Saved new credentials to EEPROM:\n");
             Misc::printHex(creds.pub_key, 32);
@@ -122,11 +123,12 @@ static int cmd_mt(int argc, char **argv)
             return 0;
         }
         if (strcmp(argv[1], "toggle") == 0) {
-            listening = !listening;
-            printf("Auto-listen mode: %s\n", listening ? "ON" : "OFF");
-            meshtastic_creds_t creds;
+            const bool newListening = !listening.load();
+            listening.store(newListening);
+            printf("Auto-listen mode: %s\n", newListening ? "ON" : "OFF");
+            meshtastic_creds_t creds = {};
             CredentialManager::load_creds(&creds);
-            creds.listening = listening;
+            creds.listening = newListening;
             CredentialManager::save_creds(creds);
             return 0;
         }
@@ -236,19 +238,19 @@ int main(void)
     mesh_config.hopLimit = 3;
     printf("Meshtastic config is set.\n");
 
-    meshtastic_creds_t creds;
+    meshtastic_creds_t creds = {};
     // setup credentials
     if (!CredentialManager::load_creds(&creds)) {
         printf("No credentials found. Generating new key pair...\n");
         mesh.generateKeyPair(creds.pub_key, creds.priv_key);
+        creds.listening = listening.load();
         CredentialManager::save_creds(creds);
         printf("Saved new credentials to EEPROM:\n");
         Misc::printHex(creds.pub_key, 32);
     }
     else {
         printf("Loaded credentials from EEPROM.\n");
-        listening = creds.listening;
-        printf("Auto-listen mode: %s\n", listening ? "ON" : "OFF");
+        listening.store(creds.listening);
     }
     printf("Your PUBLIC key (share this with other nodes):\n");
     Misc::printHex(creds.pub_key, sizeof(creds.pub_key));
@@ -287,10 +289,11 @@ int main(void)
     my_thread = thread_create(shell_stack, sizeof(shell_stack), THREAD_PRIORITY_MAIN - 1, 0,
                               shell_thread, (void *)commands, "my_thread");
 
+    printf("Auto-listen mode: %s\n", listening.load() ? "ON" : "OFF");
     while (1) {
         // receive packets
         mesh.update();
-        if (listening) {
+        if (listening.load()) {
             if (mesh.available()) {
                 libmeshtastic_leaf::MeshPacket packet;
                 libmeshtastic_leaf::ReceiveResult result = mesh.receive(packet);
@@ -343,8 +346,8 @@ int main(void)
             // mesh.sendTextPKI("Hi there! ", board_i.nodeNum, board_i.publicKey);
             // printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
 
-            mesh.sendTextPKI("Hi there! ", board_l.nodeNum, board_l.publicKey);
-            printf("Sent PKI message to node 0x%lX\n", (long)board_l.nodeNum);
+            mesh.sendTextPKI("Hi there! ", board_i.nodeNum, board_i.publicKey);
+            printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
 
             ztimer_sleep(ZTIMER_MSEC, 5000);
         }
