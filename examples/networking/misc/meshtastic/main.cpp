@@ -1,7 +1,7 @@
 // Standard Libraries
-#include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <mutex.h>
 
 // offered by base RIOT
 
@@ -62,7 +62,8 @@ static unsigned long lastSendTime = 0;
 
 static char shell_stack[THREAD_STACKSIZE_MAIN];
 static char line_buf[SHELL_DEFAULT_BUFSIZE];
-static std::atomic<bool> listening{ true };
+static bool listening = true;
+static mutex_t listening_mutex;
 
 // Supplies a sender's public key when decrypting. A node number is the CRC-32
 // of the key, so a table entry that disagrees is wrong and must not be used.
@@ -111,9 +112,8 @@ static int cmd_mt(int argc, char **argv)
         }
         if (strcmp(argv[1], "wipe") == 0) {
             printf("Wiping credentials and generating new key pair...\n");
-            meshtastic_creds_t creds = {};
+            meshtastic_creds_t creds;
             mesh.generateKeyPair(creds.pub_key, creds.priv_key);
-            creds.listening = listening.load();
             CredentialManager::save_creds(creds);
             printf("Saved new credentials to EEPROM:\n");
             Misc::printHex(creds.pub_key, 32);
@@ -123,12 +123,13 @@ static int cmd_mt(int argc, char **argv)
             return 0;
         }
         if (strcmp(argv[1], "toggle") == 0) {
-            const bool newListening = !listening.load();
-            listening.store(newListening);
-            printf("Auto-listen mode: %s\n", newListening ? "ON" : "OFF");
-            meshtastic_creds_t creds = {};
+            mutex_lock(&listening_mutex);
+            listening = !listening;
+            mutex_unlock(&listening_mutex);
+            printf("Auto-listen mode: %s\n", listening ? "ON" : "OFF");
+            meshtastic_creds_t creds;
             CredentialManager::load_creds(&creds);
-            creds.listening = newListening;
+            creds.listening = listening;
             CredentialManager::save_creds(creds);
             return 0;
         }
@@ -231,6 +232,7 @@ int main(void)
     puts("Starting meshtastic leaf on RIOT-OS");
     printf("You are running RIOT on a(n) %s board. CPU is %s.\n", RIOT_BOARD, RIOT_CPU);
 
+    mutex_init(&listening_mutex);
     // configure radio and meshconfig
     radio_config.region = libmeshtastic_leaf::RegionCode::REGION_EU_868;
     radio_config.preset = libmeshtastic_leaf::PRESET_LONG_FAST;
@@ -238,19 +240,18 @@ int main(void)
     mesh_config.hopLimit = 3;
     printf("Meshtastic config is set.\n");
 
-    meshtastic_creds_t creds = {};
+    meshtastic_creds_t creds;
     // setup credentials
     if (!CredentialManager::load_creds(&creds)) {
         printf("No credentials found. Generating new key pair...\n");
         mesh.generateKeyPair(creds.pub_key, creds.priv_key);
-        creds.listening = listening.load();
         CredentialManager::save_creds(creds);
         printf("Saved new credentials to EEPROM:\n");
         Misc::printHex(creds.pub_key, 32);
     }
     else {
         printf("Loaded credentials from EEPROM.\n");
-        listening.store(creds.listening);
+        listening = creds.listening;
     }
     printf("Your PUBLIC key (share this with other nodes):\n");
     Misc::printHex(creds.pub_key, sizeof(creds.pub_key));
@@ -289,11 +290,13 @@ int main(void)
     my_thread = thread_create(shell_stack, sizeof(shell_stack), THREAD_PRIORITY_MAIN - 1, 0,
                               shell_thread, (void *)commands, "my_thread");
 
-    printf("Auto-listen mode: %s\n", listening.load() ? "ON" : "OFF");
+    printf("Auto-listen mode: %s\n", listening ? "ON" : "OFF");
     while (1) {
         // receive packets
         mesh.update();
-        if (listening.load()) {
+        mutex_lock(&listening_mutex);
+        if (listening) {
+            mutex_unlock(&listening_mutex);
             if (mesh.available()) {
                 libmeshtastic_leaf::MeshPacket packet;
                 libmeshtastic_leaf::ReceiveResult result = mesh.receive(packet);
@@ -343,6 +346,7 @@ int main(void)
             }
         }
         else {
+            mutex_unlock(&listening_mutex);
             // mesh.sendTextPKI("Hi there! ", board_i.nodeNum, board_i.publicKey);
             // printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
 
@@ -351,5 +355,6 @@ int main(void)
 
             ztimer_sleep(ZTIMER_MSEC, 5000);
         }
+        
     }
 }
