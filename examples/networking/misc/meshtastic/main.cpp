@@ -18,17 +18,15 @@
 
 // Offered by glue codes
 #include "Arduino.h"
-#include "EepromHelper.h"
+#include "CredentialManager.h"
 #include "RadioLibWrapper.h"
 
+// Fill both in from the other node. The number is not free: it is the CRC-32
+// of the key, which lookupPublicKey() below checks.
 struct RemoteNode {
     uint32_t nodeNum;
     uint8_t publicKey[32];
 };
-
-// Fill both in from the other node. The number is not free: it is the CRC-32
-// of the key, which lookupPublicKey() below checks.
-
 /**
 L's Public Key
 F3 D9 AE E2 A1 FA 85 62
@@ -60,26 +58,11 @@ const int numKnownNodes = sizeof(knownNodes) / sizeof(knownNodes[0]);
 static libmeshtastic_leaf::libmeshtastic_leaf mesh;
 static libmeshtastic_leaf::RadioConfig radio_config;
 static libmeshtastic_leaf::MeshConfig mesh_config;
-
 static unsigned long lastSendTime = 0;
-static meshtastic_creds_t creds;
 
 static char shell_stack[THREAD_STACKSIZE_MAIN];
 static char line_buf[SHELL_DEFAULT_BUFSIZE];
-
-static void printHex(const uint8_t *data, size_t len)
-{
-    printf("len: %ld\n", (long)len);
-    for (size_t offset = 0; offset < len; offset += 8) {
-        size_t remaining = len - offset;
-        size_t count = remaining < 8 ? remaining : 8;
-
-        for (size_t i = 0; i < count; i++) {
-            printf("%02X ", data[offset + i]);
-        }
-        printf("\n");
-    }
-}
+static volatile bool listening = true;
 
 // Supplies a sender's public key when decrypting. A node number is the CRC-32
 // of the key, so a table entry that disagrees is wrong and must not be used.
@@ -106,7 +89,7 @@ static bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
         }
         memcpy(pubKey, knownNodes[i].publicKey, 32);
         printf("found matching pubKey:");
-        printHex(pubKey, 32);
+        Misc::printHex(pubKey, 32);
         return true;
     }
     printf("Unknown PKI sender: 0x");
@@ -128,15 +111,23 @@ static int cmd_mt(int argc, char **argv)
         }
         if (strcmp(argv[1], "wipe") == 0) {
             printf("Wiping credentials and generating new key pair...\n");
-            memset(&creds, 0, sizeof(creds));
+            meshtastic_creds_t creds;
             mesh.generateKeyPair(creds.pub_key, creds.priv_key);
-            EepromHelper::save_creds(creds);
+            CredentialManager::save_creds(creds);
             printf("Saved new credentials to EEPROM:\n");
-            printf("Your PUBLIC key (share this with other nodes):\n");
-            printHex(creds.pub_key, sizeof(creds.pub_key));
+            Misc::printHex(creds.pub_key, 32);
             mesh.setMyPublicKey(creds.pub_key);
             mesh.setMyPrivateKey(creds.priv_key);
             memset(&creds, 0, sizeof(creds)); // Clear private key from memory after use
+            return 0;
+        }
+        if (strcmp(argv[1], "toggle") == 0) {
+            listening = !listening;
+            printf("Auto-listen mode: %s\n", listening ? "ON" : "OFF");
+            meshtastic_creds_t creds;
+            CredentialManager::load_creds(&creds);
+            creds.listening = listening;
+            CredentialManager::save_creds(creds);
             return 0;
         }
         printf("Broadcasting: %s\n", argv[1]);
@@ -218,8 +209,10 @@ static int cmd_mt(int argc, char **argv)
     printf("  mt @NODEID <message> - Direct message (channel encrypted)\n");
     printf("  mt #NODEID <message> - PKI encrypted message\n");
     printf("  mt wipe              - Wipe credentials and generate new key pair\n");
+    printf("  mt toggle            - Toggle auto-listen mode\n");
     return 1;
 }
+
 static const shell_command_t commands[] = { { "mt", "meshtastic shell", cmd_mt } };
 
 static void *shell_thread(void *arg)
@@ -243,20 +236,22 @@ int main(void)
     mesh_config.hopLimit = 3;
     printf("Meshtastic config is set.\n");
 
+    meshtastic_creds_t creds;
     // setup credentials
-    if (!EepromHelper::load_creds(&creds)) {
-        printf("Failed to load credentials from EEPROM.\n");
-        printf("Generating new credentials...\n");
-        memset(&creds, 0, sizeof(creds));
+    if (!CredentialManager::load_creds(&creds)) {
+        printf("No credentials found. Generating new key pair...\n");
         mesh.generateKeyPair(creds.pub_key, creds.priv_key);
-        EepromHelper::save_creds(creds);
+        CredentialManager::save_creds(creds);
         printf("Saved new credentials to EEPROM:\n");
+        Misc::printHex(creds.pub_key, 32);
     }
     else {
-        printf("Loaded credentials from EEPROM:\n");
+        printf("Loaded credentials from EEPROM.\n");
+        listening = creds.listening;
+        printf("Auto-listen mode: %s\n", listening ? "ON" : "OFF");
     }
     printf("Your PUBLIC key (share this with other nodes):\n");
-    printHex(creds.pub_key, sizeof(creds.pub_key));
+    Misc::printHex(creds.pub_key, sizeof(creds.pub_key));
     mesh.setMyPublicKey(creds.pub_key);
     mesh.setMyPrivateKey(creds.priv_key);
     printf("key pairs are saved in meshtastic.\n");
@@ -295,55 +290,63 @@ int main(void)
     while (1) {
         // receive packets
         mesh.update();
-        while (mesh.available()) {
-            libmeshtastic_leaf::MeshPacket packet;
-            libmeshtastic_leaf::ReceiveResult result = mesh.receive(packet);
-            switch (result) {
-            case libmeshtastic_leaf::ReceiveResult::OK: {
-                printf("--- Received Packet ---\n");
-                printf("From: 0x%lx\n", (long unsigned int)packet.header.from);
-                printf("To: 0x%lx\n", (long unsigned int)packet.header.to);
-                printf("Port: %d\n", packet.portNum);
-                printf("RSSI: %d dBm\n", packet.rxRssi);
-                printf("SNR: %.2f dB\n", packet.rxSnr);
-                printf("Payload: ");
-                for (int i = 0; i < packet.payloadLen; i++) {
-                    printf("%02X ", packet.payload[i]);
-                }
-                printf("\n");
-                printf("%s\n", (char *)packet.payload);
+        if (listening) {
+            if (mesh.available()) {
+                libmeshtastic_leaf::MeshPacket packet;
+                libmeshtastic_leaf::ReceiveResult result = mesh.receive(packet);
+                switch (result) {
+                case libmeshtastic_leaf::ReceiveResult::OK: {
+                    printf("--- Received Packet ---\n");
+                    printf("From: 0x%lx\n", (long unsigned int)packet.header.from);
+                    printf("To: 0x%lx\n", (long unsigned int)packet.header.to);
+                    printf("Port: %d\n", packet.portNum);
+                    printf("RSSI: %d dBm\n", packet.rxRssi);
+                    printf("SNR: %.2f dB\n", packet.rxSnr);
+                    printf("Payload: ");
+                    for (int i = 0; i < packet.payloadLen; i++) {
+                        printf("%02X ", packet.payload[i]);
+                    }
+                    printf("\n");
+                    printf("%s\n", (char *)packet.payload);
 
-                break;
-            }
-            case libmeshtastic_leaf::ReceiveResult::NO_PACKET:
-                printf("No packet available.\n");
-                break;
-            case libmeshtastic_leaf::ReceiveResult::CRC_ERROR:
-                printf("Received packet has CRC error.\n");
-                break;
-            case libmeshtastic_leaf::ReceiveResult::DECRYPT_FAILED:
-                printf("Decryption of received packet failed.\n");
-                break;
-            case libmeshtastic_leaf::ReceiveResult::PKI_KEY_UNKNOWN:
-                printf(
-                    "Received packet is PKI encrypted, but the sender's public key is unknown.\n");
-                break;
-            case libmeshtastic_leaf::ReceiveResult::INVALID_HEADER:
-                printf("Received packet has an invalid header.\n");
-                break;
-            case libmeshtastic_leaf::ReceiveResult::TOO_SHORT:
-                printf("Received packet is too short.\n");
-                break;
-            case libmeshtastic_leaf::ReceiveResult::TOO_LONG:
-                printf("Received packet is too long.\n");
-                break;
-            default:
-                printf("Receive failed with code %d\n", (int)result);
-                break;
+                    break;
+                }
+                case libmeshtastic_leaf::ReceiveResult::NO_PACKET:
+                    printf("No packet available.\n");
+                    break;
+                case libmeshtastic_leaf::ReceiveResult::CRC_ERROR:
+                    printf("Received packet has CRC error.\n");
+                    break;
+                case libmeshtastic_leaf::ReceiveResult::DECRYPT_FAILED:
+                    printf("Decryption of received packet failed.\n");
+                    break;
+                case libmeshtastic_leaf::ReceiveResult::PKI_KEY_UNKNOWN:
+                    printf(
+                        "Received packet is PKI encrypted, but the sender's public key is unknown.\n");
+                    break;
+                case libmeshtastic_leaf::ReceiveResult::INVALID_HEADER:
+                    printf("Received packet has an invalid header.\n");
+                    break;
+                case libmeshtastic_leaf::ReceiveResult::TOO_SHORT:
+                    printf("Received packet is too short.\n");
+                    break;
+                case libmeshtastic_leaf::ReceiveResult::TOO_LONG:
+                    printf("Received packet is too long.\n");
+                    break;
+                default:
+                    printf("Receive failed with code %d\n", (int)result);
+                    break;
+                }
             }
         }
-        // mesh.sendTextPKI("Hi there", board_i.nodeNum, board_i.publicKey);
-        // printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
-        // ztimer_sleep(ZTIMER_MSEC, 5000);
+        else {
+            // mesh.sendTextPKI("Hi there! ", board_i.nodeNum, board_i.publicKey);
+            // printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
+
+            mesh.sendTextPKI("Hi there! ", board_l.nodeNum, board_l.publicKey);
+            printf("Sent PKI message to node 0x%lX\n", (long)board_l.nodeNum);
+
+            ztimer_sleep(ZTIMER_MSEC, 5000);
+        }
     }
 }
