@@ -31,27 +31,27 @@ struct RemoteNode {
 
 /**
 L's Public Key
-52 49 4F 54 00 0B 58 90
-C3 43 02 35 70 B3 D5 7E
-D0 01 1C F4 75 4F B7 FF
-04 9E 2F 39 15 8C 47 34
-node number: 0xA24DBC6A
+F3 D9 AE E2 A1 FA 85 62
+A5 FD 5F 12 D4 28 97 0D
+56 75 07 0A A0 E0 F6 E7
+21 15 30 12 A4 C0 3E 71
+node number: 0x9BCBE55E
 
 I's Public Key
-18 0E 81 F4 BC D1 DA 1F
-76 F3 0C C7 00 F3 D2 84
-74 20 4B 26 91 ED 60 4F
-19 82 A7 D7 0C 79 7C 16
-node number: 0xF00A5830
+C6 D0 0E 9B E6 12 9A 32
+45 69 52 7D 8D FD FA AC
+2D C4 16 FC 37 64 71 39
+95 20 25 4C 19 08 19 64
+node number: 0x405E6601
 */
-RemoteNode board_l = { 0xA24DBC6A,
-                       { 0x52, 0x49, 0x4F, 0x54, 0x00, 0x0B, 0x58, 0x90, 0xC3, 0x43, 0x02,
-                         0x35, 0x70, 0xB3, 0xD5, 0x7E, 0xD0, 0x01, 0x1C, 0xF4, 0x75, 0x4F,
-                         0xB7, 0xFF, 0x04, 0x9E, 0x2F, 0x39, 0x15, 0x8C, 0x47, 0x34 } };
-RemoteNode board_i = { 0xF00A5830,
-                       { 0x18, 0x0E, 0x81, 0xF4, 0xBC, 0xD1, 0xDA, 0x1F, 0x76, 0xF3, 0x0C,
-                         0xC7, 0x00, 0xF3, 0xD2, 0x84, 0x74, 0x20, 0x4B, 0x26, 0x91, 0xED,
-                         0x60, 0x4F, 0x19, 0x82, 0xA7, 0xD7, 0x0C, 0x79, 0x7C, 0x16 } };
+RemoteNode board_l = { 0x9BCBE55E,
+                       { 0xF3, 0xD9, 0xAE, 0xE2, 0xA1, 0xFA, 0x85, 0x62, 0xA5, 0xFD, 0x5F,
+                         0x12, 0xD4, 0x28, 0x97, 0x0D, 0x56, 0x75, 0x07, 0x0A, 0xA0, 0xE0,
+                         0xF6, 0xE7, 0x21, 0x15, 0x30, 0x12, 0xA4, 0xC0, 0x3E, 0x71 } };
+RemoteNode board_i = { 0x405E6601,
+                       { 0xC6, 0xD0, 0x0E, 0x9B, 0xE6, 0x12, 0x9A, 0x32, 0x45, 0x69, 0x52,
+                         0x7D, 0x8D, 0xFD, 0xFA, 0xAC, 0x2D, 0xC4, 0x16, 0xFC, 0x37, 0x64,
+                         0x71, 0x39, 0x95, 0x20, 0x25, 0x4C, 0x19, 0x08, 0x19, 0x64 } };
 
 RemoteNode knownNodes[] = { board_l, board_i };
 
@@ -114,8 +114,6 @@ static bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
     return false;
 }
 
-
-
 static int cmd_mt(int argc, char **argv)
 {
     switch (argc) {
@@ -127,6 +125,19 @@ static int cmd_mt(int argc, char **argv)
         if (argv[1][0] == '@') {
             printf("Usage: @NODEID message\n");
             return 1;
+        }
+        if (strcmp(argv[1], "wipe") == 0) {
+            printf("Wiping credentials and generating new key pair...\n");
+            memset(&creds, 0, sizeof(creds));
+            mesh.generateKeyPair(creds.pub_key, creds.priv_key);
+            EepromHelper::save_creds(creds);
+            printf("Saved new credentials to EEPROM:\n");
+            printf("Your PUBLIC key (share this with other nodes):\n");
+            printHex(creds.pub_key, sizeof(creds.pub_key));
+            mesh.setMyPublicKey(creds.pub_key);
+            mesh.setMyPrivateKey(creds.priv_key);
+            memset(&creds, 0, sizeof(creds)); // Clear private key from memory after use
+            return 0;
         }
         printf("Broadcasting: %s\n", argv[1]);
         uint32_t id = mesh.sendText(argv[1]);
@@ -206,6 +217,7 @@ static int cmd_mt(int argc, char **argv)
     printf("  mt <message>         - Broadcast (channel encrypted)\n");
     printf("  mt @NODEID <message> - Direct message (channel encrypted)\n");
     printf("  mt #NODEID <message> - PKI encrypted message\n");
+    printf("  mt wipe              - Wipe credentials and generate new key pair\n");
     return 1;
 }
 static const shell_command_t commands[] = { { "mt", "meshtastic shell", cmd_mt } };
@@ -328,9 +340,10 @@ int main(void)
             default:
                 printf("Receive failed with code %d\n", (int)result);
                 break;
-            } 
+            }
         }
-        // ztimer_sleep(ZTIMER_MSEC, 5000);
         // mesh.sendTextPKI("Hi there", board_i.nodeNum, board_i.publicKey);
+        // printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
+        // ztimer_sleep(ZTIMER_MSEC, 5000);
     }
 }
