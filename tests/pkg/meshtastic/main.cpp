@@ -11,11 +11,14 @@
 // Arduino Libraries
 #include "Curve25519.h"
 #include "XEdDSA.h"
+#include "SHA256.h"
+
 // Offered by Libmeshtasticleaf
 #include "MeshCrypto.h"
 #include "MeshEntropy.h"
 #include "libmeshtastic_leaf.h"
 #include "third_party/aes-ccm.h"
+
 
 void printHex(const uint8_t *data, size_t len)
 {
@@ -28,6 +31,23 @@ void printHex(const uint8_t *data, size_t len)
         }
         printf("\n");
     }
+}
+
+void sha256Hash(uint8_t *data, size_t len)
+{
+    SHA256 hash;
+    hash.reset();
+
+    const size_t chunkSize = 16;
+    size_t pos = 0;
+    while (pos < len) {
+        size_t remaining = len - pos;
+        size_t toProcess = (remaining > chunkSize) ? chunkSize : remaining;
+        hash.update(data + pos, toProcess);
+        pos += toProcess;
+    }
+
+    hash.finalize(data, 32);
 }
 
 int main(void)
@@ -118,6 +138,7 @@ int main(void)
     // they exchange public keys and compute the shared secret
     uint8_t aliceSharedSecret[32], bobSharedSecret[32];
     {
+        //alice computes
         uint8_t save_public_key[32];
         memcpy(save_public_key, bobPublicKey, 32);
         Curve25519::dh2(bobPublicKey, alicePrivateKey);
@@ -126,6 +147,7 @@ int main(void)
     }
 
     {
+        //bob computes
         uint8_t save_public_key[32];
         memcpy(save_public_key, alicePublicKey, 32);
         Curve25519::dh2(alicePublicKey, bobPrivateKey);
@@ -141,6 +163,22 @@ int main(void)
     else {
         assert(false && "Shared secrets do not match");
         printf("invalid\n");
+    }
+    printf("\n");
+     printf("Test: comparison of the hashed shared secrets\n");
+    uint8_t aliceSharedSecretHash[32], bobSharedSecretHash[32];
+    memcpy(aliceSharedSecretHash, aliceSharedSecret, 32);
+    memcpy(bobSharedSecretHash, bobSharedSecret, 32);
+    sha256Hash(aliceSharedSecretHash, 32);
+    sha256Hash(bobSharedSecretHash, 32);
+    printf("expected: same hash\n");
+    printf("result:   ");
+    if (memcmp(aliceSharedSecretHash, bobSharedSecretHash, 32) == 0) {
+        printf("same hash\n");
+    }
+    else {
+        assert(false && "Shared secret hashes do not match");
+        printf("different hash\n");
     }
     printf("\n");
     printf("===================== END KEY EXCHANGE (X25519) =====================\n\n");
@@ -422,8 +460,8 @@ int main(void)
                sizeof(secret_message), nullptr, 0, crypt, auth);
     printf("result after aes_ccm_ae: %d\n", ccm_ae_result);
     printf("data after AES-CCM encryption: \n");
-    printf("%s\n", crypt);
-    printf("expected: not equal\n");
+    printf("%s", crypt);
+    printf("\nexpected: not equal\n");
     printf("result:   ");
     if (memcmp(crypt, secret_message, sizeof(secret_message)) != 0) {
         printf("not equal\n");
