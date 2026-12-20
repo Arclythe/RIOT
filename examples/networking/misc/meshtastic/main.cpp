@@ -4,7 +4,6 @@
 #include <mutex.h>
 
 // offered by base RIOT
-
 #include "ztimer.h"
 #define ENABLE_DEBUG 0
 #include "debug.h"
@@ -19,8 +18,10 @@
 
 // Offered by glue codes
 #include "Arduino.h"
-#include "CredentialManager.h"
+
+//offered by application layer
 #include "RadioLibWrapper.h"
+#include "CredentialManager.h"
 
 // Fill both in from the other node. The number is not free: it is the CRC-32
 // of the key, which lookupPublicKey() below checks.
@@ -313,8 +314,12 @@ int main(void)
                         printf("%02X ", packet.payload[i]);
                     }
                     printf("\n");
-                    printf("%s\n", (char *)packet.payload);
-
+                    // Convert the payload to a string
+                    char* payload_str = new char[packet.payloadLen + 1]; // +1 for null terminator
+                    memcpy(payload_str, packet.payload, packet.payloadLen);
+                    payload_str[packet.payloadLen] = '\0'; // Null-terminate the string
+                    printf("as a text: %s\n", payload_str);
+                    delete[] payload_str;
                     break;
                 }
                 case libmeshtastic_leaf::ReceiveResult::NO_PACKET:
