@@ -17,7 +17,7 @@ private: // Constructors and Destructors
 public: // Public Functions
 static void printHex(const uint8_t *data, size_t len)
 {
-    printf("len: %ld\n", (long)len);
+    printf("Hex length: %ld\n", (long)len);
     for (size_t offset = 0; offset < len; offset += 8) {
         size_t remaining = len - offset;
         size_t count = remaining < 8 ? remaining : 8;
