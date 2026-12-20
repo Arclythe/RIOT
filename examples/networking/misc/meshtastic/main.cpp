@@ -19,9 +19,9 @@
 // Offered by glue codes
 #include "Arduino.h"
 
-//offered by application layer
-#include "RadioLibWrapper.h"
+// offered by application layer
 #include "CredentialManager.h"
+#include "RadioLibWrapper.h"
 
 // Fill both in from the other node. The number is not free: it is the CRC-32
 // of the key, which lookupPublicKey() below checks.
@@ -70,7 +70,6 @@ static mutex_t listening_mutex;
 // of the key, so a table entry that disagrees is wrong and must not be used.
 static bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
 {
-    printf("searching matching pubKey...\n");
     for (int i = 0; i < numKnownNodes; i++) {
         if (knownNodes[i].nodeNum != nodeNum) {
             continue;
@@ -82,16 +81,12 @@ static bool lookupPublicKey(uint32_t nodeNum, uint8_t pubKey[32])
         uint32_t derived_nodeNum =
             libmeshtastic_leaf::MeshNodeId::nodeNumFromPublicKey(knownNodes[i].publicKey, 32);
         if (derived_nodeNum != nodeNum) {
-            // Table entry rejected. the derived nodenum from public key is 808C1579. expected:
-            // F00A5830
             printf(
                 "Table entry rejected. the derived nodenum from public key is %02lX. expected: %02lX\n",
                 (long)derived_nodeNum, (long)nodeNum);
             return false;
         }
         memcpy(pubKey, knownNodes[i].publicKey, 32);
-        printf("found matching pubKey:");
-        Misc::printHex(pubKey, 32);
         return true;
     }
     printf("Unknown PKI sender: 0x");
@@ -315,7 +310,7 @@ int main(void)
                     }
                     printf("\n");
                     // Convert the payload to a string
-                    char* payload_str = new char[packet.payloadLen + 1]; // +1 for null terminator
+                    char *payload_str = new char[packet.payloadLen + 1]; // +1 for null terminator
                     memcpy(payload_str, packet.payload, packet.payloadLen);
                     payload_str[packet.payloadLen] = '\0'; // Null-terminate the string
                     printf("as a text: %s\n", payload_str);
@@ -360,6 +355,5 @@ int main(void)
 
             ztimer_sleep(ZTIMER_MSEC, 5000);
         }
-        
     }
 }
