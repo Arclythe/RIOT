@@ -10,15 +10,14 @@
 
 // Arduino Libraries
 #include "Curve25519.h"
-#include "XEdDSA.h"
 #include "SHA256.h"
+#include "XEdDSA.h"
 
 // Offered by Libmeshtasticleaf
 #include "MeshCrypto.h"
 #include "MeshEntropy.h"
 #include "libmeshtastic_leaf.h"
 #include "third_party/aes-ccm.h"
-
 
 void printHex(const uint8_t *data, size_t len)
 {
@@ -63,7 +62,7 @@ int main(void)
 
     printf("===================== BEGIN SIGNING (Ed25519) =====================\n");
     // Signing
-    const char secret_message[] = "This is a secret message\0";
+    const char secret_message[] = "This is a secret message";
     uint8_t signPrivateKey[32], signPublicKey[32], signature[64];
     Ed25519::generatePrivateKey(signPrivateKey);
     Ed25519::derivePublicKey(signPublicKey, signPrivateKey);
@@ -138,7 +137,7 @@ int main(void)
     // they exchange public keys and compute the shared secret
     uint8_t aliceSharedSecret[32], bobSharedSecret[32];
     {
-        //alice computes
+        // alice computes
         uint8_t save_public_key[32];
         memcpy(save_public_key, bobPublicKey, 32);
         Curve25519::dh2(bobPublicKey, alicePrivateKey);
@@ -147,7 +146,7 @@ int main(void)
     }
 
     {
-        //bob computes
+        // bob computes
         uint8_t save_public_key[32];
         memcpy(save_public_key, alicePublicKey, 32);
         Curve25519::dh2(alicePublicKey, bobPrivateKey);
@@ -165,7 +164,7 @@ int main(void)
         printf("invalid\n");
     }
     printf("\n");
-     printf("Test: comparison of the hashed shared secrets\n");
+    printf("Test: comparison of the hashed shared secrets\n");
     uint8_t aliceSharedSecretHash[32], bobSharedSecretHash[32];
     memcpy(aliceSharedSecretHash, aliceSharedSecret, 32);
     memcpy(bobSharedSecretHash, bobSharedSecret, 32);
@@ -277,15 +276,15 @@ int main(void)
     printf("===================== END KEY EXCHANGE + SIGNING (XEdDSA) =====================\n\n");
 
     printf("===================== BEGIN ENCRYPTION BLOCK (AES 128) =====================\n\n");
-    char data_encryption_128[sizeof(secret_message)];
-    char data_decryption_128[sizeof(secret_message)];
+    char *data_encryption_128 = new char[sizeof(secret_message)];
+    char *data_decryption_128 = new char[sizeof(secret_message)];
     libmeshtastic_leaf::CryptoKey key_128;
     key_128.length = 16;
     libmeshtastic_leaf::fillRandom(key_128.bytes, key_128.length);
 
     BlockCipher *aes128_alice = new AES128();
 
-    memset(data_encryption_128, 0, sizeof(data_encryption_128));
+    memset(data_encryption_128, 0, sizeof(secret_message));
     aes128_alice->setKey(key_128.bytes, 16);
     aes128_alice->encryptBlock((uint8_t *)data_encryption_128, (const uint8_t *)secret_message);
     printf("test: data should not equal to the original data\n");
@@ -303,7 +302,7 @@ int main(void)
     printf("test: data should equal to the original data after decryption\n");
     BlockCipher *aes128_bob = new AES128();
     aes128_bob->setKey(key_128.bytes, 16);
-    memset(data_decryption_128, 0, sizeof(data_decryption_128));
+    memset(data_decryption_128, 0, sizeof(secret_message));
     aes128_bob->decryptBlock((uint8_t *)data_decryption_128, (const uint8_t *)data_encryption_128);
     printf("expected: equal\n");
     printf("result:   ");
@@ -321,7 +320,7 @@ int main(void)
     printf(
         "===================== BEGIN ENCRYPTION (MeshCrypto - AES128) =====================\n\n");
 
-    memset(data_encryption_128, 0, sizeof(data_encryption_128));
+    memset(data_encryption_128, 0, sizeof(secret_message));
 
     libmeshtastic_leaf::MeshCrypto crypto128_alice;
     crypto128_alice.setKey(key_128);
@@ -356,18 +355,20 @@ int main(void)
         assert(false && "");
     }
     printf("\n");
+    delete[] data_encryption_128;
+    delete[] data_decryption_128;
     printf("===================== END ENCRYPTION (MeshCrypto - AES128) =====================\n\n");
 
     printf("===================== BEGIN ENCRYPTION BLOCK (AES 256) =====================\n\n");
-    char data_encryption_256[sizeof(secret_message)];
-    char data_decryption_256[sizeof(secret_message)];
+    char *data_encryption_256 = new char[sizeof(secret_message)];
+    char *data_decryption_256 = new char[sizeof(secret_message)];
     libmeshtastic_leaf::CryptoKey key_256;
     key_256.length = 32;
     libmeshtastic_leaf::fillRandom(key_256.bytes, key_256.length);
 
     BlockCipher *aes256_alice = new AES256();
 
-    memset(data_encryption_256, 0, sizeof(data_encryption_256));
+    memset(data_encryption_256, 0, sizeof(secret_message));
     aes256_alice->setKey(key_256.bytes, 32);
     aes256_alice->encryptBlock((uint8_t *)data_encryption_256, (const uint8_t *)secret_message);
     printf("test: data should not equal to the original data\n");
@@ -385,7 +386,7 @@ int main(void)
     printf("test: data should equal to the original data after decryption\n");
     BlockCipher *aes256_bob = new AES256();
     aes256_bob->setKey(key_256.bytes, 32);
-    memset(data_decryption_256, 0, sizeof(data_decryption_256));
+    memset(data_decryption_256, 0, sizeof(secret_message));
     aes256_bob->decryptBlock((uint8_t *)data_decryption_256, (const uint8_t *)data_encryption_256);
     printf("expected: equal\n");
     printf("result:   ");
@@ -402,7 +403,7 @@ int main(void)
 
     printf(
         "===================== BEGIN ENCRYPTION (MeshCrypto - AES256) =====================\n\n");
-    memset(data_encryption_256, 0, sizeof(data_encryption_256));
+    memset(data_encryption_256, 0, sizeof(secret_message));
     libmeshtastic_leaf::MeshCrypto crypto256_alice;
     crypto256_alice.setKey(key_256);
     memcpy(data_encryption_256, secret_message, sizeof(secret_message));
@@ -436,31 +437,41 @@ int main(void)
         assert(false && "");
     }
     printf("\n");
+    delete[] data_encryption_256;
+    delete[] data_decryption_256;
     printf("===================== END ENCRYPTION (MeshCrypto - AES256) =====================\n\n");
 
     printf("===================== BEGIN AES-CCM =====================\n\n");
-    
+
     uint8_t nonce[13];
     libmeshtastic_leaf::fillRandom(nonce, 13);
     const uint8_t aad[8] = { 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07 };
 
-
     const uint8_t expectedCrypt[8] = { 0x58, 0x8C, 0x97, 0x9A, 0x61, 0xC6, 0x63, 0xD2 };
     const uint8_t expectedTag[8] = { 0x17, 0xE8, 0xD1, 0x2C, 0xFD, 0xF9, 0x26, 0xE0 };
 
-    uint8_t crypt[sizeof(secret_message)];
-    uint8_t tag[sizeof(expectedTag)];
-    uint8_t recovered[sizeof(secret_message)];
+    size_t crypt_size = sizeof(secret_message)+sizeof(expectedTag);
+    uint8_t* crypt = new uint8_t[crypt_size];
+    uint8_t* tag = new uint8_t[sizeof(expectedTag)];
+    uint8_t* recovered = new uint8_t[sizeof(secret_message)];
     uint8_t aes_ccm_key[32];
     libmeshtastic_leaf::fillRandom((uint8_t *)aes_ccm_key, 32);
-    uint8_t* auth = crypt+sizeof(secret_message);
+    uint8_t *auth = crypt + sizeof(secret_message);
 
     printf("test: data should not equal to the original data\n");
-    bool ccm_ae_result = libmeshtastic_leaf::aes_ccm_ae(aes_ccm_key, 32, nonce, 8, (const uint8_t *)secret_message,
-               sizeof(secret_message), nullptr, 0, crypt, auth);
+    bool ccm_ae_result = libmeshtastic_leaf::aes_ccm_ae(aes_ccm_key, 32, nonce, 8,
+                                                        (const uint8_t *)secret_message,
+                                                        sizeof(secret_message), nullptr, 0, crypt,
+                                                        auth);
     printf("result after aes_ccm_ae: %d\n", ccm_ae_result);
     printf("data after AES-CCM encryption: \n");
-    printf("%s", crypt);
+    {
+        char *to_print = new char[sizeof(secret_message)];
+        memcpy(to_print, crypt, sizeof(secret_message));
+        printf("%s\n", to_print);
+        delete[] to_print;
+    }
+
     printf("\nexpected: not equal\n");
     printf("result:   ");
     if (memcmp(crypt, secret_message, sizeof(secret_message)) != 0) {
@@ -472,7 +483,8 @@ int main(void)
     }
     printf("\n");
     printf("test: data should equal to the original data after decryption\n");
-    bool ccm_ad_result = libmeshtastic_leaf::aes_ccm_ad(aes_ccm_key, 32, nonce, 8, crypt, sizeof(crypt), nullptr, 0, auth, recovered);
+    bool ccm_ad_result = libmeshtastic_leaf::aes_ccm_ad(aes_ccm_key, 32, nonce, 8, crypt,
+                                                        crypt_size, nullptr, 0, auth, recovered);
     printf("result after aes_ccm_ad: %d\n", ccm_ad_result);
     printf("data after AES-CCM decryption: \n");
     printf("%s\n", recovered);
@@ -486,6 +498,9 @@ int main(void)
         assert(false && "");
     }
     printf("\n");
+    delete[] recovered;
+    delete[] tag;
+    delete[] crypt;
     printf("===================== END AES-CCM =====================\n\n");
 
     uint32_t end = ztimer_now(ZTIMER_MSEC);
