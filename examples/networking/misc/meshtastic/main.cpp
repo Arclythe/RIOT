@@ -347,9 +347,6 @@ int main(void)
         }
         else {
             mutex_unlock(&listening_mutex);
-            mesh.sendTextPKI("Hi there, L board. ", board_i.nodeNum, board_i.publicKey);
-            printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
-
             mesh.sendTextPKI("Hi there, I board. ", board_i.nodeNum, board_i.publicKey);
             printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
 
