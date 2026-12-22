@@ -33,11 +33,11 @@ struct RemoteNode {
 };
 /**
 L's Public Key
-2026-12-19 13:31:31,214 # F5 FA EE B0 16 54 53 9C
-2026-12-19 13:31:31,216 # 59 8D 79 A7 59 A5 90 DD
-2026-12-19 13:31:31,219 # 0F E2 71 95 36 9E 75 05
-2026-12-19 13:31:31,221 # 1E 5A 8D 1E 06 E3 C7 59
-0x6110E1E7
+2026-12-22 22:26:06,001 # BD CD 75 D2 84 35 90 41 
+2026-12-22 22:26:06,003 # FC A5 3E 6B 2C BE BE 5E 
+2026-12-22 22:26:06,006 # 31 20 50 95 38 58 B9 BD 
+2026-12-22 22:26:06,008 # A0 22 76 7B F6 6B 09 2C 
+0xC2C674DC
 
 I's Public Key
 2026-12-19 13:30:33,659 # A2 5C 31 94 9A 02 FA 0A
@@ -46,10 +46,11 @@ I's Public Key
 2026-12-19 13:30:33,667 # 3D 92 82 88 E9 EB 49 21
 0x7D584AA9
 */
-RemoteNode board_l = { 0x6110E1E7,
-                       { 0xF5, 0xFA, 0xEE, 0xB0, 0x16, 0x54, 0x53, 0x9C, 0x59, 0x8D, 0x79,
-                         0xA7, 0x59, 0xA5, 0x90, 0xDD, 0x0F, 0xE2, 0x71, 0x95, 0x36, 0x9E,
-                         0x75, 0x05, 0x1E, 0x5A, 0x8D, 0x1E, 0x06, 0xE3, 0xC7, 0x59 } };
+RemoteNode board_l = { 0xA592EE5C,
+                       { 0x56, 0xAC, 0x13, 0x9E, 0xC7, 0x2B, 0x62, 0x2F, 0xEC, 0x4A, 0xAC,
+                         0xB4, 0xAB, 0x92, 0x5F, 0x33, 0xBE, 0xAF, 0x85, 0x61,
+                         0xA1, 0x51, 0xF1, 0x59, 0x7D, 0x36, 0x22, 0xCC, 0x17,
+                         0xE3, 0xAE, 0x4D } };
 RemoteNode board_i = { 0x7D584AA9,
                        { 0xA2, 0x5C, 0x31, 0x94, 0x9A, 0x02, 0xFA, 0x0A, 0x90, 0xC4, 0x64,
                          0xDB, 0xB2, 0xA3, 0x8A, 0xED, 0x62, 0xD0, 0xF8, 0x30, 0x5D, 0x03,
@@ -65,7 +66,7 @@ static unsigned long lastSendTime = 0;
 
 static char shell_stack[THREAD_STACKSIZE_MAIN];
 static char line_buf[SHELL_DEFAULT_BUFSIZE];
-static bool listening = true;
+static volatile bool listening = true;
 static mutex_t listening_mutex;
 
 // Supplies a sender's public key when decrypting. A node number is the CRC-32
@@ -273,7 +274,7 @@ int main(void)
     Misc::printHex(creds.pub_key, sizeof(creds.pub_key));
     mesh.setMyPublicKey(creds.pub_key);
     mesh.setMyPrivateKey(creds.priv_key);
-    printf("key pairs are saved in meshtastic.\n");
+    printf("Meshtastic node number: 0x%lX\n", (long)mesh.getNodeNum());
     memset(&creds, 0, sizeof(creds)); // Clear private key from memory after use
 
     // setup other meshtastic configs
@@ -297,7 +298,7 @@ int main(void)
     printf("Meshtastic initialized.\n");
     mesh.setDefaultChannel();
     printf("Channel is Set.\n");
-    printf("Meshtastic node number: 0x%lX\n", (long)mesh.getNodeNum());
+    
 
     printf("Waiting for next packets...\n");
     LED1_TOGGLE;
@@ -368,12 +369,12 @@ int main(void)
         else {
             mutex_unlock(&listening_mutex);
             if (turn) {
-                mesh.sendTextPKI("Hi there, I board. ", board_i.nodeNum, board_i.publicKey);
-                printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
-            }
-            else {
                 mesh.sendTextPKI("Hi there, L board. ", board_l.nodeNum, board_l.publicKey);
                 printf("Sent PKI message to node 0x%lX\n", (long)board_l.nodeNum);
+            }
+            else {
+                mesh.sendTextPKI("Hi there, I board. ", board_i.nodeNum, board_i.publicKey);
+                printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
             }
             turn = !turn;
             ztimer_sleep(ZTIMER_MSEC, 5000);
