@@ -15,6 +15,8 @@
 // Offered by Libmeshtasticleaf
 #include "MeshTypes.h"
 #include "libmeshtastic_leaf.h"
+#include "meshtastic/leafdata.pb.h"
+#include "pb_decode.h"
 
 // Offered by glue codes
 #include "Arduino.h"
@@ -221,6 +223,24 @@ static void *shell_thread(void *arg)
     return NULL;
 }
 
+static bool process_packet(const libmeshtastic_leaf::MeshPacket &incoming_packet)
+{
+    meshtastic_User parsed = { 0 };
+    pb_istream_t stream = pb_istream_from_buffer(incoming_packet.payload,
+                                                 incoming_packet.payloadLen);
+
+    bool result = pb_decode(&stream, meshtastic_User_fields, &parsed);
+    printf("Received broadcast from 0x%lX\n", (long unsigned int)incoming_packet.header.from);
+    printf("Long Name: %s\n", parsed.long_name);
+    printf("Short Name: %s\n", parsed.short_name);
+    printf("Public Key: ");
+    Misc::printHex(parsed.public_key.bytes, parsed.public_key.size);
+    printf("Is Licensed: %s\n", parsed.is_licensed ? "true" : "false");
+    printf("Role: %d\n", parsed.role);
+    printf("Is Unmessagable: %s\n", parsed.is_unmessagable ? "true" : "false");
+    return result;
+}
+
 int main(void)
 {
     // Sleep so that we do not miss this message while connecting
@@ -305,17 +325,16 @@ int main(void)
                     printf("Port: %d\n", packet.portNum);
                     printf("RSSI: %d dBm\n", packet.rxRssi);
                     printf("SNR: %.2f dB\n", packet.rxSnr);
-                    printf("Payload: ");
-                    for (int i = 0; i < packet.payloadLen; i++) {
-                        printf("%02X ", packet.payload[i]);
+                    if (!process_packet(packet)) {
+                        printf("Payload: ");
+                        Misc::printHex(packet.payload, packet.payloadLen);
+                        // Convert the payload to a string
+                        char *payload_str = new char[packet.payloadLen + 1];
+                        memcpy(payload_str, packet.payload, packet.payloadLen);
+                        payload_str[packet.payloadLen] = '\0';
+                        printf("as a text: %s\n", payload_str);
+                        delete[] payload_str;
                     }
-                    printf("\n");
-                    // Convert the payload to a string
-                    char *payload_str = new char[packet.payloadLen + 1]; // +1 for null terminator
-                    memcpy(payload_str, packet.payload, packet.payloadLen);
-                    payload_str[packet.payloadLen] = '\0'; // Null-terminate the string
-                    printf("as a text: %s\n", payload_str);
-                    delete[] payload_str;
                     break;
                 }
                 case libmeshtastic_leaf::ReceiveResult::NO_PACKET:
@@ -356,6 +375,7 @@ int main(void)
                 mesh.sendTextPKI("Hi there, L board. ", board_l.nodeNum, board_l.publicKey);
                 printf("Sent PKI message to node 0x%lX\n", (long)board_l.nodeNum);
             }
+            turn = !turn;
             ztimer_sleep(ZTIMER_MSEC, 5000);
         }
     }
