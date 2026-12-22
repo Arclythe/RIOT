@@ -287,6 +287,7 @@ int main(void)
                               shell_thread, (void *)commands, "my_thread");
 
     printf("Auto-listen mode: %s\n", listening ? "ON" : "OFF");
+    bool turn = true;
     while (1) {
         // receive packets
         mesh.update();
@@ -347,9 +348,14 @@ int main(void)
         }
         else {
             mutex_unlock(&listening_mutex);
-            mesh.sendTextPKI("Hi there, I board. ", board_i.nodeNum, board_i.publicKey);
-            printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
-
+            if (turn) {
+                mesh.sendTextPKI("Hi there, I board. ", board_i.nodeNum, board_i.publicKey);
+                printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
+            }
+            else {
+                mesh.sendTextPKI("Hi there, L board. ", board_l.nodeNum, board_l.publicKey);
+                printf("Sent PKI message to node 0x%lX\n", (long)board_l.nodeNum);
+            }
             ztimer_sleep(ZTIMER_MSEC, 5000);
         }
     }
