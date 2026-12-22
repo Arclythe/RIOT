@@ -4,6 +4,7 @@
 #include <cstring>
 
 // offered by base RIOT
+#include "board.h"
 #include "ztimer.h"
 #define ENABLE_DEBUG 0
 #include "debug.h"
@@ -33,10 +34,10 @@ struct RemoteNode {
 };
 /**
 L's Public Key
-2026-12-22 22:26:06,001 # BD CD 75 D2 84 35 90 41 
-2026-12-22 22:26:06,003 # FC A5 3E 6B 2C BE BE 5E 
-2026-12-22 22:26:06,006 # 31 20 50 95 38 58 B9 BD 
-2026-12-22 22:26:06,008 # A0 22 76 7B F6 6B 09 2C 
+2026-12-22 22:26:06,001 # BD CD 75 D2 84 35 90 41
+2026-12-22 22:26:06,003 # FC A5 3E 6B 2C BE BE 5E
+2026-12-22 22:26:06,006 # 31 20 50 95 38 58 B9 BD
+2026-12-22 22:26:06,008 # A0 22 76 7B F6 6B 09 2C
 0xC2C674DC
 
 I's Public Key
@@ -222,22 +223,69 @@ static void *shell_thread(void *arg)
     return NULL;
 }
 
-static bool process_packet(const libmeshtastic_leaf::MeshPacket &incoming_packet)
+static bool is_broadcast_packet(const libmeshtastic_leaf::MeshPacket &incoming_packet)
 {
     meshtastic_User parsed = { 0 };
     pb_istream_t stream = pb_istream_from_buffer(incoming_packet.payload,
                                                  incoming_packet.payloadLen);
 
     bool result = pb_decode(&stream, meshtastic_User_fields, &parsed);
-    printf("Received broadcast from 0x%lX\n", (long unsigned int)incoming_packet.header.from);
-    printf("Long Name: %s\n", parsed.long_name);
-    printf("Short Name: %s\n", parsed.short_name);
-    printf("Public Key: ");
-    Misc::printHex(parsed.public_key.bytes, parsed.public_key.size);
-    printf("Is Licensed: %s\n", parsed.is_licensed ? "true" : "false");
-    printf("Role: %d\n", parsed.role);
-    printf("Is Unmessagable: %s\n", parsed.is_unmessagable ? "true" : "false");
+    if (result) {
+        printf("Received broadcast from 0x%lX\n", (long unsigned int)incoming_packet.header.from);
+        printf("Long Name: %s\n", parsed.long_name);
+        printf("Short Name: %s\n", parsed.short_name);
+        printf("Public Key: ");
+        Misc::printHex(parsed.public_key.bytes, parsed.public_key.size);
+        printf("Is Licensed: %s\n", parsed.is_licensed ? "true" : "false");
+        printf("Role: %d\n", parsed.role);
+        printf("Is Unmessagable: %s\n", parsed.is_unmessagable ? "true" : "false");
+    }
     return result;
+}
+/**
+ * @brief LEDs
+ 1: yellow
+ 2: blue
+ 3: red
+ *
+ */
+static void led_failure(void)
+{
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED3_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED3_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED3_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED3_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
+}
+
+static void led_success(void)
+{
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED2_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED2_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED2_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED2_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
+}
+
+static void led_info(void)
+{
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED1_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED1_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED1_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
+    LED1_TOGGLE;
+    ztimer_sleep(ZTIMER_MSEC, 250);
 }
 
 int main(void)
@@ -296,7 +344,6 @@ int main(void)
     printf("Meshtastic initialized.\n");
     mesh.setDefaultChannel();
     printf("Channel is Set.\n");
-    
 
     printf("Waiting for next packets...\n");
     LED1_TOGGLE;
@@ -312,6 +359,7 @@ int main(void)
         mesh.update();
         if (listening.load()) {
             if (mesh.available()) {
+                LED1_TOGGLE;
                 libmeshtastic_leaf::MeshPacket packet;
                 libmeshtastic_leaf::ReceiveResult result = mesh.receive(packet);
                 switch (result) {
@@ -322,7 +370,8 @@ int main(void)
                     printf("Port: %d\n", packet.portNum);
                     printf("RSSI: %d dBm\n", packet.rxRssi);
                     printf("SNR: %.2f dB\n", packet.rxSnr);
-                    if (!process_packet(packet)) {
+                    if (!is_broadcast_packet(packet)) {
+                        led_success();
                         printf("Payload: ");
                         Misc::printHex(packet.payload, packet.payloadLen);
                         // Convert the payload to a string
@@ -331,6 +380,8 @@ int main(void)
                         payload_str[packet.payloadLen] = '\0';
                         printf("as a text: %s\n", payload_str);
                         delete[] payload_str;
+                    }
+                    else {
                     }
                     break;
                 }
@@ -342,10 +393,12 @@ int main(void)
                     break;
                 case libmeshtastic_leaf::ReceiveResult::DECRYPT_FAILED:
                     printf("Decryption of received packet failed.\n");
+                    led_failure();
                     break;
                 case libmeshtastic_leaf::ReceiveResult::PKI_KEY_UNKNOWN:
                     printf(
                         "Received packet is PKI encrypted, but the sender's public key is unknown.\n");
+                    led_info();
                     break;
                 case libmeshtastic_leaf::ReceiveResult::INVALID_HEADER:
                     printf("Received packet has an invalid header.\n");
@@ -360,6 +413,7 @@ int main(void)
                     printf("Receive failed with code %d\n", (int)result);
                     break;
                 }
+                LED1_TOGGLE;
             }
         }
         else {
