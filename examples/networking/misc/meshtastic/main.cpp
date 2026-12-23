@@ -422,6 +422,7 @@ int main(void)
                 printf("Sent PKI message to node 0x%lX\n", (long)board_l.nodeNum);
             }
             else {
+                //TODO sending this mesage leads to error
                 mesh.sendTextPKI("Hi there, I board. ", board_i.nodeNum, board_i.publicKey);
                 printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
             }
