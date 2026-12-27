@@ -34,11 +34,11 @@ struct RemoteNode {
 };
 /**
 L's Public Key
-2026-12-22 22:26:06,001 # BD CD 75 D2 84 35 90 41
-2026-12-22 22:26:06,003 # FC A5 3E 6B 2C BE BE 5E
-2026-12-22 22:26:06,006 # 31 20 50 95 38 58 B9 BD
-2026-12-22 22:26:06,008 # A0 22 76 7B F6 6B 09 2C
-0xE3F61127
+2026-12-26 18:49:40,892 # BF 58 A1 79 A1 F4 2B FC 
+2026-12-26 18:49:40,893 # A9 A2 A2 22 66 D9 E3 0A 
+2026-12-26 18:49:40,896 # 6C 79 9C 82 5E 82 35 B9 
+2026-12-26 18:49:40,899 # 90 B3 B9 7F 2A 6A D2 19 
+0xA7CBA45B
 
 I's Public Key
 2026-12-24 15:43:12,390 # A7 3B 43 E0 31 BB 27 AF 
@@ -48,11 +48,11 @@ I's Public Key
 0x19CBBC95
 */
 //change public key here
-RemoteNode board_l = { 0xE3F61127,
-                       { 0xBD, 0xCD, 0x75, 0xD2, 0x84, 0x35, 0x90, 0x41, 0xFC, 0xA5, 0x3E,
-                         0x6B, 0x2C, 0xBE, 0xBE, 0x5E, 0x31, 0x20, 0x50, 0x95,
-                         0x38, 0x58, 0xB9, 0xBD, 0xA0, 0x22, 0x76, 0x7B, 0xF6,
-                         0x6B, 0x09, 0x2C } };
+RemoteNode board_l = { 0xA7CBA45B,
+                       { 0xBF, 0x58, 0xA1, 0x79, 0xA1, 0xF4, 0x2B, 0xFC, 0xA9, 0xA2, 0xA2,
+                         0x22, 0x66, 0xD9, 0xE3, 0x0A, 0x6C, 0x79, 0x9C, 0x82,
+                         0x5E, 0x82, 0x35, 0xB9, 0x90, 0xB3, 0xB9, 0x7F, 0x2A,
+                         0x6A, 0xD2, 0x19 } };
 RemoteNode board_i = { 0x19CBBC95,
                        { 0xA7, 0x3B, 0x43, 0xE0, 0x31, 0xBB, 0x27, 0xAF, 0xB2, 0x68, 0xCF,
                          0x29, 0x9E, 0xEA, 0x8D, 0x9E, 0x96, 0x82, 0xB0, 0x64,
@@ -314,7 +314,6 @@ int main(void)
         creds.listening = listening.load();
         CredentialManager::save_creds(creds);
         printf("Saved new credentials to EEPROM:\n");
-        Misc::printHex(creds.pub_key, 32);
     }
     else {
         printf("Loaded credentials from EEPROM.\n");
@@ -322,6 +321,8 @@ int main(void)
     }
     printf("Your PUBLIC key (share this with other nodes):\n");
     Misc::printHex(creds.pub_key, sizeof(creds.pub_key));
+    printf("Your PRIVATE key (keep this secret!):\n");
+    Misc::printHex(creds.priv_key, sizeof(creds.priv_key));
     mesh.setMyPublicKey(creds.pub_key);
     mesh.setMyPrivateKey(creds.priv_key);
     printf("Meshtastic node number: 0x%lX\n", (long)mesh.getNodeNum());
