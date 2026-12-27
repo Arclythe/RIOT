@@ -34,30 +34,28 @@ struct RemoteNode {
 };
 /**
 L's Public Key
-2026-12-26 18:49:40,892 # BF 58 A1 79 A1 F4 2B FC 
-2026-12-26 18:49:40,893 # A9 A2 A2 22 66 D9 E3 0A 
-2026-12-26 18:49:40,896 # 6C 79 9C 82 5E 82 35 B9 
-2026-12-26 18:49:40,899 # 90 B3 B9 7F 2A 6A D2 19 
+2026-12-26 18:49:40,892 # BF 58 A1 79 A1 F4 2B FC
+2026-12-26 18:49:40,893 # A9 A2 A2 22 66 D9 E3 0A
+2026-12-26 18:49:40,896 # 6C 79 9C 82 5E 82 35 B9
+2026-12-26 18:49:40,899 # 90 B3 B9 7F 2A 6A D2 19
 0xA7CBA45B
 
 I's Public Key
-2026-12-24 15:43:12,390 # A7 3B 43 E0 31 BB 27 AF 
-2026-12-24 15:43:12,393 # B2 68 CF 29 9E EA 8D 9E 
-2026-12-24 15:43:12,394 # 96 82 B0 64 69 4F 7D B2 
-2026-12-24 15:43:12,397 # F1 58 0D 42 DF 36 B4 2F 
+2026-12-24 15:43:12,390 # A7 3B 43 E0 31 BB 27 AF
+2026-12-24 15:43:12,393 # B2 68 CF 29 9E EA 8D 9E
+2026-12-24 15:43:12,394 # 96 82 B0 64 69 4F 7D B2
+2026-12-24 15:43:12,397 # F1 58 0D 42 DF 36 B4 2F
 0x19CBBC95
 */
-//change public key here
+// change public key here
 RemoteNode board_l = { 0xA7CBA45B,
                        { 0xBF, 0x58, 0xA1, 0x79, 0xA1, 0xF4, 0x2B, 0xFC, 0xA9, 0xA2, 0xA2,
-                         0x22, 0x66, 0xD9, 0xE3, 0x0A, 0x6C, 0x79, 0x9C, 0x82,
-                         0x5E, 0x82, 0x35, 0xB9, 0x90, 0xB3, 0xB9, 0x7F, 0x2A,
-                         0x6A, 0xD2, 0x19 } };
+                         0x22, 0x66, 0xD9, 0xE3, 0x0A, 0x6C, 0x79, 0x9C, 0x82, 0x5E, 0x82,
+                         0x35, 0xB9, 0x90, 0xB3, 0xB9, 0x7F, 0x2A, 0x6A, 0xD2, 0x19 } };
 RemoteNode board_i = { 0x19CBBC95,
                        { 0xA7, 0x3B, 0x43, 0xE0, 0x31, 0xBB, 0x27, 0xAF, 0xB2, 0x68, 0xCF,
-                         0x29, 0x9E, 0xEA, 0x8D, 0x9E, 0x96, 0x82, 0xB0, 0x64,
-                         0x69, 0x4F, 0x7D, 0xB2, 0xF1, 0x58, 0x0D, 0x42, 0xDF,
-                         0x36, 0xB4, 0x2F } };
+                         0x29, 0x9E, 0xEA, 0x8D, 0x9E, 0x96, 0x82, 0xB0, 0x64, 0x69, 0x4F,
+                         0x7D, 0xB2, 0xF1, 0x58, 0x0D, 0x42, 0xDF, 0x36, 0xB4, 0x2F } };
 static RemoteNode knownNodes[] = { board_l, board_i };
 
 const int numKnownNodes = sizeof(knownNodes) / sizeof(knownNodes[0]);
@@ -423,13 +421,25 @@ int main(void)
         }
         else {
             if (turn) {
-                mesh.sendTextPKI("Hi there, L board. ", board_l.nodeNum, board_l.publicKey);
-                printf("Sent PKI message to node 0x%lX\n", (long)board_l.nodeNum);
+                uint32_t send_result = mesh.sendTextPKI("Hi there, L board. ", board_l.nodeNum,
+                                                        board_l.publicKey);
+                if (send_result == 0) {
+                    printf("Send failed!\n");
+                }
+                else {
+                    printf("Sent PKI message to node 0x%lX\n", (long)board_l.nodeNum);
+                }
             }
             else {
-                //TODO sending this mesage leads to error
-                mesh.sendTextPKI("Hi there, I board. ", board_i.nodeNum, board_i.publicKey);
-                printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
+                // TODO sending this mesage leads to error
+                uint32_t send_result = mesh.sendTextPKI("Hi there, I board. ", board_i.nodeNum,
+                                                        board_i.publicKey);
+                if (send_result == 0) {
+                    printf("Send failed!\n");
+                }
+                else {
+                    printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
+                }
             }
             turn = !turn;
             ztimer_sleep(ZTIMER_MSEC, 5000);
