@@ -5,6 +5,7 @@ services:
     #   context: .
     #   dockerfile: ./Dockerfile
     container_name: meshtastic
+    user: "${UID:-1000}:${GID:-1000}"
     volumes:
       - $HOME:$HOME
     working_dir: ${PWD}
