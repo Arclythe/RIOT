@@ -315,7 +315,7 @@ bool MeshCryptoPKI::decrypt(NodeNum fromNode, const uint8_t remotePublic[32], ui
     printf("crypt:\n");
     Misc::printHex(crypt, cryptLen);
     printf("fromNode: %lu\n", (long)fromNode);
-    printf("packetId: %llu\n", packetId);
+    printf("packetId: %lu\n", (long) packetId);
     printf("decrypted plain text as string:\n");
     size_t helper_buffer_len = plainLen + 1;
     uint8_t *temp_buffer = new uint8_t[helper_buffer_len];

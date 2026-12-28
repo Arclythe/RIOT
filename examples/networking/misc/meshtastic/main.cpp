@@ -58,6 +58,9 @@ RemoteNode board_i = { 0x19CBBC95,
                          0x7D, 0xB2, 0xF1, 0x58, 0x0D, 0x42, 0xDF, 0x36, 0xB4, 0x2F } };
 static RemoteNode knownNodes[] = { board_l, board_i };
 
+#define LED3_TOGGLE 
+#define LED2_TOGGLE
+
 const int numKnownNodes = sizeof(knownNodes) / sizeof(knownNodes[0]);
 
 static libmeshtastic_leaf::libmeshtastic_leaf mesh;
@@ -67,7 +70,7 @@ static unsigned long lastSendTime = 0;
 
 static char shell_stack[THREAD_STACKSIZE_MAIN];
 static char line_buf[SHELL_DEFAULT_BUFSIZE];
-static std::atomic<bool> listening{ true };
+static std::atomic<bool> listening{ false };
 
 // Supplies a sender's public key when decrypting. A node number is the CRC-32
 // of the key, so a table entry that disagrees is wrong and must not be used.
@@ -332,8 +335,11 @@ int main(void)
     mesh.onReceivePKI(lookupPublicKey);
     printf("callback function is set.\n");
 
-    RadioLibWrapper *external_radio = new RadioLibWrapper();
-    PhysicalLayer *riot_radio = external_radio->getPhysicalLayer();
+
+    // RadioLibWrapper *external_radio = new RadioLibWrapper();
+    // PhysicalLayer *riot_radio = external_radio->getPhysicalLayer();
+    PhysicalLayerMock *riot_radio = new PhysicalLayerMock();
+
     if (riot_radio == nullptr) {
         printf("Radio is nullptr. Exiting.\n");
         return 1;
@@ -421,16 +427,18 @@ int main(void)
         }
         else {
             if (turn) {
+                printf("Sending PKI message to node 0x%lX\n", (long)board_l.nodeNum);
                 uint32_t send_result = mesh.sendTextPKI("Hi there, L board. ", board_l.nodeNum,
                                                         board_l.publicKey);
                 if (send_result == 0) {
                     printf("Send failed!\n");
                 }
                 else {
-                    printf("Sent PKI message to node 0x%lX\n", (long)board_l.nodeNum);
+                    printf("Sent success.\n");
                 }
             }
             else {
+                printf("Sending PKI message to node 0x%lX\n", (long)board_i.nodeNum);
                 // TODO sending this mesage leads to error
                 uint32_t send_result = mesh.sendTextPKI("Hi there, I board. ", board_i.nodeNum,
                                                         board_i.publicKey);
@@ -438,11 +446,11 @@ int main(void)
                     printf("Send failed!\n");
                 }
                 else {
-                    printf("Sent PKI message to node 0x%lX\n", (long)board_i.nodeNum);
+                    printf("Sent success.\n");
                 }
             }
             turn = !turn;
-            ztimer_sleep(ZTIMER_MSEC, 5000);
+            ztimer_sleep(ZTIMER_MSEC, 1000);
         }
     }
 }
