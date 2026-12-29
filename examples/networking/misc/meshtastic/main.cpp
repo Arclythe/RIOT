@@ -18,6 +18,7 @@
 #include "libmeshtastic_leaf.h"
 #include "meshtastic/leafdata.pb.h"
 #include "pb_decode.h"
+#include "MeshTypes.h"
 
 // Offered by glue codes
 #include "Arduino.h"
@@ -58,8 +59,10 @@ RemoteNode board_i = { 0x19CBBC95,
                          0x7D, 0xB2, 0xF1, 0x58, 0x0D, 0x42, 0xDF, 0x36, 0xB4, 0x2F } };
 static RemoteNode knownNodes[] = { board_l, board_i };
 
-#define LED3_TOGGLE 
+#ifdef NATIVE
+#define LED3_TOGGLE
 #define LED2_TOGGLE
+#endif
 
 const int numKnownNodes = sizeof(knownNodes) / sizeof(knownNodes[0]);
 
@@ -335,11 +338,14 @@ int main(void)
     mesh.onReceivePKI(lookupPublicKey);
     printf("callback function is set.\n");
 
-
-    // RadioLibWrapper *external_radio = new RadioLibWrapper();
-    // PhysicalLayer *riot_radio = external_radio->getPhysicalLayer();
+    
+    #ifdef NATIVE
     PhysicalLayerMock *riot_radio = new PhysicalLayerMock();
-
+    #else
+    RadioLibWrapper *external_radio = new RadioLibWrapper();
+    PhysicalLayer *riot_radio = external_radio->getPhysicalLayer();
+    #endif
+    
     if (riot_radio == nullptr) {
         printf("Radio is nullptr. Exiting.\n");
         return 1;
@@ -426,31 +432,27 @@ int main(void)
             }
         }
         else {
+            uint32_t send_result = 0;
             if (turn) {
                 printf("Sending PKI message to node 0x%lX\n", (long)board_l.nodeNum);
-                uint32_t send_result = mesh.sendTextPKI("Hi there, L board. ", board_l.nodeNum,
+                send_result = mesh.sendTextPKI("Hi there, L board. ", board_l.nodeNum,
                                                         board_l.publicKey);
-                if (send_result == 0) {
-                    printf("Send failed!\n");
-                }
-                else {
-                    printf("Sent success.\n");
-                }
             }
             else {
                 printf("Sending PKI message to node 0x%lX\n", (long)board_i.nodeNum);
                 // TODO sending this mesage leads to error
-                uint32_t send_result = mesh.sendTextPKI("Hi there, I board. ", board_i.nodeNum,
+                send_result = mesh.sendTextPKI("Hi there, I board. ", board_i.nodeNum,
                                                         board_i.publicKey);
-                if (send_result == 0) {
-                    printf("Send failed!\n");
-                }
-                else {
-                    printf("Sent success.\n");
-                }
+            }
+            if (send_result == 0) {
+                libmeshtastic_leaf::SendResult lastSendResult = mesh.getLastSendResult();
+                printf("Send failed with error type: %d\n", (int)lastSendResult);
+            }
+            else {
+                printf("Sent success.\n");
             }
             turn = !turn;
-            ztimer_sleep(ZTIMER_MSEC, 1000);
+            ztimer_sleep(ZTIMER_MSEC, 5000);
         }
     }
 }
