@@ -34,28 +34,31 @@ struct RemoteNode {
 };
 /**
 L's Public Key
-2026-12-26 18:49:40,892 # BF 58 A1 79 A1 F4 2B FC
-2026-12-26 18:49:40,893 # A9 A2 A2 22 66 D9 E3 0A
-2026-12-26 18:49:40,896 # 6C 79 9C 82 5E 82 35 B9
-2026-12-26 18:49:40,899 # 90 B3 B9 7F 2A 6A D2 19
-0xA7CBA45B
+2026-12-31 14:45:30,173 # B9 97 F6 69 2A BD F9 9A 
+2026-12-31 14:45:30,175 # 7A 7E 0F 9F 49 52 60 E9 
+2026-12-31 14:45:30,178 # CB DE A8 31 57 E0 1D 7F 
+2026-12-31 14:45:30,180 # 24 02 BE 9A 0D 4C B1 7C 
+2026-12-31 14:45:30,182 # Hex length: 32
+2026-12-31 14:45:31,418 # Meshtastic node number: 0xCB95EE5A
 
 I's Public Key
-2026-12-24 15:43:12,390 # A7 3B 43 E0 31 BB 27 AF
-2026-12-24 15:43:12,393 # B2 68 CF 29 9E EA 8D 9E
-2026-12-24 15:43:12,394 # 96 82 B0 64 69 4F 7D B2
-2026-12-24 15:43:12,397 # F1 58 0D 42 DF 36 B4 2F
-0x19CBBC95
+2026-12-31 14:43:51,356 # B9 15 E8 A2 6C 5C 72 CC 
+2026-12-31 14:43:51,358 # 67 54 03 C0 E1 B0 88 08 
+2026-12-31 14:43:51,361 # F1 E3 D6 78 00 03 E1 91 
+2026-12-31 14:43:51,363 # 2F 7C C3 E4 70 54 7A 33 
+2026-12-31 14:43:51,365 # Hex length: 32
+2026-12-31 14:43:52,601 # Meshtastic node number: 0xD250C6BD
 */
 // change public key here
-RemoteNode board_l = { 0xA7CBA45B,
-                       { 0xBF, 0x58, 0xA1, 0x79, 0xA1, 0xF4, 0x2B, 0xFC, 0xA9, 0xA2, 0xA2,
-                         0x22, 0x66, 0xD9, 0xE3, 0x0A, 0x6C, 0x79, 0x9C, 0x82, 0x5E, 0x82,
-                         0x35, 0xB9, 0x90, 0xB3, 0xB9, 0x7F, 0x2A, 0x6A, 0xD2, 0x19 } };
-RemoteNode board_i = { 0x19CBBC95,
-                       { 0xA7, 0x3B, 0x43, 0xE0, 0x31, 0xBB, 0x27, 0xAF, 0xB2, 0x68, 0xCF,
-                         0x29, 0x9E, 0xEA, 0x8D, 0x9E, 0x96, 0x82, 0xB0, 0x64, 0x69, 0x4F,
-                         0x7D, 0xB2, 0xF1, 0x58, 0x0D, 0x42, 0xDF, 0x36, 0xB4, 0x2F } };
+RemoteNode board_l = { 0xCB95EE5A,
+                       { 0xB9, 0x97, 0xF6, 0x69, 0x2A, 0xBD, 0xF9, 0x9A, 0x7A, 0x7E, 0x0F,
+                         0x9F, 0x49, 0x52, 0x60, 0xE9, 0xCB, 0xDE, 0xA8, 0x31, 0x57, 0xE0,
+                         0x1D, 0x7F, 0x24, 0x02, 0xBE, 0x9A, 0x0D, 0x4C, 0xB1, 0x7C } };
+                         
+RemoteNode board_i = { 0xD250C6BD,
+                       { 0xB9, 0x15, 0xE8, 0xA2, 0x6C, 0x5C, 0x72, 0xCC, 0x67, 0x54, 0x03,
+                         0xC0, 0xE1, 0xB0, 0x88, 0x08, 0xF1, 0xE3, 0xD6, 0x78, 0x00, 0x03,
+                         0xE1, 0x91, 0x2F, 0x7C, 0xC3, 0xE4, 0x70, 0x54, 0x7A, 0x33 } };
 static RemoteNode knownNodes[] = { board_l, board_i };
 
 #ifdef NATIVE
@@ -442,7 +445,7 @@ int main(void)
                 printf("Sent success.\n");
             }
 
-            ztimer_sleep(ZTIMER_MSEC, 5000);
+            ztimer_sleep(ZTIMER_MSEC, 10000);
         }
     }
 }
