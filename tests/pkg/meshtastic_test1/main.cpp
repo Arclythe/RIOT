@@ -10,6 +10,7 @@
 
 // Arduino Libraries
 #include "Curve25519.h"
+#include "Curve25519Mono.h"
 #include "SHA256.h"
 #include "XEdDSA.h"
 
@@ -120,7 +121,7 @@ int main(void)
     uint8_t alicePrivateKey[32], alicePublicKey[32];
     uint8_t bobPrivateKey[32], bobPublicKey[32];
     // Alice generates her key pair
-    Curve25519::dh1(alicePublicKey, alicePrivateKey);
+    Curve25519Mono::dh1(alicePublicKey, alicePrivateKey);
     // Bob generates his key pair
     Curve25519::dh1(bobPublicKey, bobPrivateKey);
 
@@ -129,7 +130,7 @@ int main(void)
     printf("Expected: valid\n");
     printf("Result:   ");
     uint8_t aliceRecreatedPublicKey[32];
-    Curve25519::eval(aliceRecreatedPublicKey, alicePrivateKey, nullptr);
+    Curve25519Mono::eval(aliceRecreatedPublicKey, alicePrivateKey, nullptr);
     if (memcmp(alicePublicKey, aliceRecreatedPublicKey, 32) == 0) {
         printf("valid\n");
     }
@@ -165,8 +166,8 @@ int main(void)
         printf("valid\n");
     }
     else {
-        assert(false && "Shared secrets do not match");
         printf("invalid\n");
+        assert(false && "");
     }
     printf("\n");
     printf("Test: comparison of the hashed shared secrets\n");

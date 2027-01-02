@@ -41,8 +41,7 @@ public:
     static void dh1(uint8_t k[32], uint8_t f[32])
     {
         CryptRNG.rand(f, 32);
-        f[0] &= 0xF8;
-        f[31] = (f[31] & 0x7F) | 0x40;
+        crypto_eddsa_trim_scalar(f, f);
         crypto_x25519_public_key(k, f);
     }
 
