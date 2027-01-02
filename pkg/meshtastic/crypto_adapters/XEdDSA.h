@@ -4,7 +4,7 @@
 class XEdDSA : public Ed25519 {
 public:
     /**
-     * @brief generated ed25519 keypairs from curve25519 private key
+     * @brief generates ed25519 keypairs from curve25519 private key
      *
      * @param curve_privkey
      * @param ed_privkey
