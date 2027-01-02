@@ -10,12 +10,12 @@ public:
     /**
      * @brief Evaluates the Curve25519 function.
      * if x is 0, regenerate the public key from the private key
+     * else derive the shared secret from the private key and the remote public key
 
      * @param result output public key
      * @param s input private key
-     * @param x input value of something
-     * @return true
-     * @return false
+     * @param x input value of remote public key, or 0/nullptr to regenerate the public key
+     * @return operation result
      */
     static bool eval(uint8_t result[32], const uint8_t s[32], const uint8_t x[32])
     {
@@ -27,22 +27,24 @@ public:
             crypto_x25519(result, s, x);
         }
 
-        if(!result){
+        if (!result) {
             return false;
         }
         return true;
     }
 
     /**
-     * Generates a keypair
+     * Generates x25519 keypair
      * @param k public key
      * @param f private key
      */
     static void dh1(uint8_t k[32], uint8_t f[32])
     {
-        CryptRNG.rand(f, 32);
-        crypto_eddsa_trim_scalar(f, f);
-        crypto_x25519_public_key(k, f);
+        do {
+            CryptRNG.rand(f, 32);
+            crypto_eddsa_trim_scalar(f, f);
+            eval(k, f, 0);
+        } while (isWeakPoint(k));
     }
 
     /**
@@ -50,8 +52,7 @@ public:
      *
      * @param k input: remote public key, output becomes shared secret key
      * @param f local private key
-     * @return true
-     * @return false
+     * @return operation result
      */
     static bool dh2(uint8_t k[32], uint8_t f[32])
     {
@@ -70,6 +71,7 @@ public:
         return false;
     }
 
+private:
     // Constructor and destructor are private - cannot instantiate this class.
     Curve25519()
     {
