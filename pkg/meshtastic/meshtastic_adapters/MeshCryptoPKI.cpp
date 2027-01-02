@@ -16,7 +16,6 @@
 #include <cstdio>
 #include <string.h>
 
-#include "Misc.h"
 #include "monocypher.h"
 
 namespace libmeshtastic_leaf
@@ -306,25 +305,6 @@ bool MeshCryptoPKI::decrypt(NodeNum fromNode, const uint8_t remotePublic[32], ui
     bool result = aes_ccm_ad(sharedKey, 32, nonce, 8, crypt, plainLen, nullptr,
                              0, // No additional authenticated data
                              auth, plain);
-
-    printf("%s:%d: aes_ccm_ad failed\n", __FILE__, __LINE__);
-    printf("sharedKey:\n");
-    Misc::printHex(sharedKey, 32);
-    printf("remote public:\n");
-    Misc::printHex(remotePublic, 32);
-    printf("crypt:\n");
-    Misc::printHex(crypt, cryptLen);
-    printf("fromNode: %lu\n", (long)fromNode);
-    printf("packetId: %lu\n", (long) packetId);
-    printf("decrypted plain text as string:\n");
-    size_t helper_buffer_len = plainLen + 1;
-    uint8_t *temp_buffer = new uint8_t[helper_buffer_len];
-    memcpy(temp_buffer, plain, plainLen);
-    temp_buffer[helper_buffer_len - 1] = '\0';
-    printf("%s\n", temp_buffer);
-    delete[] temp_buffer;
-    printf("decrypted plain text as hex:\n");
-    Misc::printHex(plain, plainLen);
 
     memset(sharedKey, 0, sizeof(sharedKey));
     return result;
