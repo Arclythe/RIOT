@@ -58,6 +58,9 @@ public:
     {
         uint8_t shared_secret[32];
         crypto_x25519(shared_secret, f, k);
+        if(!shared_secret) {
+            return false;
+        }
         memcpy(k, shared_secret, 32);
         return true;
     }
